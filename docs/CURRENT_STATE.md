@@ -48,6 +48,10 @@ Current architectural truth belongs in `ARCHITECTURE.md`.
 
 **QoL-008:** Sleep Timer I — **CLOSED / AUTOMATED PASS / MANUAL PASS / REVIEW PASS**. Metal confirmed accelerated 10-second Windows validation; independent review verified the monotonic deadline, UI-thread QTimer, Stop/fade path, cancellation on shutdown, session-only state, and source-only developer launcher. Preferences offers 15/30/60/90-minute choices; cancellation and replacement are supported. The developer launcher remains outside the PyInstaller entry-point dependency graph. PlayerEngine, DSP, device routing and playback persistence contracts are unchanged. Review validation: `tests/test_qol_008.py` and `tests/test_playback_state_001.py`, 23 passed. The timer remains transient and is never restored across sessions.
 
+**GPU-LIFECYCLE-001:** OpenGL context reinitialization safety — **CLOSED / AUTOMATED PASS / MANUAL PASS / REVIEW PASS**. `GLVisualizerCanvas` connects cleanup once per context object, clears that association during destruction, releases texture/VAO/VBO and shader program references while the context is current, then recreates resources and recompiles the selected shader in the next `initializeGL()`. Metal confirmed GPU rendering and RETINA reentry on Windows. The mocked tests do not destroy native contexts; native OpenGL context recreation remains unverified and is an explicit validation requirement for QoL-009. The previously observed M3U temporary-path case mismatch remains a separate baseline issue and is not attributed to this cut.
+
+**QoL-009:** RETINA MELT Display Placement I — **BLOCKED** pending a native OpenGL context recreation validation. This remains required because GPU-LIFECYCLE-001 manual validation covered Windows rendering and RETINA reentry, not native context destruction/recreation. No monitor preference or placement changes have been implemented.
+
 v0.667's release-gate/closeout record below is historical (that validation and staging genuinely happened at 0.667, and its archives under `release/0.667/` remain exactly as validated, untouched by this version bump). Source has since moved on to v0.669 — nine new visualizers, UX-005 (keyboard shortcuts, global media keys, recursive drag & drop, playlist search, track-change OSD), and DSP-001 (micro-fades, gapless/crossfade, loudness normalization + safety limiter) — see CHANGELOG.md `[0.669]`. Windows artifact gate PASS; Linux remains at v0.667 (post-0.667 content is Windows-only for now, deferred to Linux in a future cut). Two real production bugs were found and fixed during this gate: the MetalWar Credits emblem never rendering (`convert_alpha()` needs a display surface ToroidAMP never opens), and DSP-001C's safety limiter running on the pre-volume signal instead of the actual final output (causing an unintended ~1.3% gain reduction on any track peaking at 1.0, regardless of volume). See the RELEASE-GATE-0.669-WINDOWS report (not present in tracked repository content; see the release-evidence note below) for full detail, including a known, pre-existing, intermittent, test-process-only native crash (originally attributed to GL; never reproduced in the shipped artifact) affecting a full local `pytest` run. **Reconciliation (2026-11-15):** BASELINE-REPAIR-001 reproduced the crash through a leaked PortAudio stream in `tests/test_rc_polish_001.py`; the test now completes the DSP-001A microfade and releases its stream (20/20 clean process exits in isolated runs). The exact native teardown mechanism remains a hypothesis; see `docs/maintenance/BASELINE_REPAIR_2026-11-15.md`.
 
 ToroidAMP v0.667 native Linux ONEDIR packaging has completed full validation on Ubuntu physical hardware (audio playback, GLSL shaders, Wayland Unified Chassis, non-native dialogs, isolated user paths, and zero source dependencies), and that exact validated artifact has been transferred to the Windows closeout machine and staged for release, unmodified.
@@ -481,13 +485,15 @@ QoL-002 — Playlist search toolbar button             CLOSED / MANUAL PASS
 QoL-006 — Playlist Play Next Queue I                CLOSED / AUTOMATED PASS / MANUAL PASS / REVIEW PASS
 QoL-007 — Playback History I                       CLOSED / AUTOMATED PASS / MANUAL PASS / REVIEW PASS
 QoL-008 — Sleep Timer I                             CLOSED / AUTOMATED PASS / MANUAL PASS / REVIEW PASS
+GPU-LIFECYCLE-001 — OpenGL context reinitialization safety CLOSED / AUTOMATED PASS / MANUAL PASS / REVIEW PASS
+QoL-009 — RETINA MELT Display Placement I            BLOCKED pending native OpenGL context recreation validation
 BASELINE-REPAIR-001..006 — Test/doc reconciliation     IMPLEMENTED / REVIEW PASS
   - Integration validation: COMPLETE / PASS (51/51 modules; 730 PASS, 0 FAIL, 113 subtests, 3 skips)
   - Human validation: COMPLETE / PASS (5/5)
   - Batch closure: CLOSED / COMMITTED (93db09d)
   - Release publication: NOT AUTHORIZED
 
-Next: no active QoL-008 work remains. Device hotplug monitoring and stronger identity remain separate future considerations under QoL-005B.
+Next: validate native OpenGL context recreation during QoL-009 display-placement testing. GPU rendering and RETINA reentry validation are complete. Device hotplug monitoring and stronger identity remain separate future considerations under QoL-005B.
 ```
 
 

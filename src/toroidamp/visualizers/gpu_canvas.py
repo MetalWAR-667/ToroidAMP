@@ -55,7 +55,7 @@ class GLVisualizerCanvas(QOpenGLWidget):
 
         # Packaged Texture
         self._texture0: Optional[QOpenGLTexture] = None
-        self._context_connected: bool = False
+        self._connected_context = None
 
         self._start_time = time.time()
         self._last_frame_time = time.time()
@@ -257,6 +257,8 @@ class GLVisualizerCanvas(QOpenGLWidget):
     def initializeGL(self):
         import numpy as np
 
+        self._connect_context_cleanup(self.context())
+
         quad_verts = np.array(
             [
                 -1.0, -1.0,
@@ -268,11 +270,6 @@ class GLVisualizerCanvas(QOpenGLWidget):
             ],
             dtype=np.float32,
         )
-
-        if self._vao is not None:
-            self._vao.destroy()
-        if self._vbo is not None:
-            self._vbo.destroy()
 
         self._vao = QOpenGLVertexArrayObject(self)
         self._vao.create()
@@ -294,12 +291,6 @@ class GLVisualizerCanvas(QOpenGLWidget):
         self._vao.release()
         self._vbo.release()
 
-        # Connect context destruction signal for clean GPU resource disposal
-        ctx = self.context()
-        if ctx and not self._context_connected:
-            ctx.aboutToBeDestroyed.connect(self.cleanupGL)
-            self._context_connected = True
-
         # Load packaged texture
         self._load_packaged_texture()
 
@@ -307,8 +298,30 @@ class GLVisualizerCanvas(QOpenGLWidget):
         if self.current_shader_path and self.current_shader_path.exists():
             self.load_shader_file(self.current_shader_path)
 
+    def _connect_context_cleanup(self, context) -> None:
+        """Connect cleanup once per context, including contexts recreated by Qt."""
+        if context is None or context is self._connected_context:
+            return
+
+        self._connected_context = context
+        context.aboutToBeDestroyed.connect(
+            lambda connected_context=context: self._on_context_about_to_be_destroyed(
+                connected_context
+            )
+        )
+
+    def _on_context_about_to_be_destroyed(self, context) -> None:
+        # Ignore a stale signal if Qt has already initialized a replacement
+        # context. Cleanup of that replacement belongs to its own signal.
+        if context is not self._connected_context:
+            return
+        try:
+            self.cleanupGL()
+        finally:
+            self._connected_context = None
+
     def cleanupGL(self):
-        """Cleanly releases OpenGL textures, VAO, and VBO while the context is active.
+        """Cleanly releases every canvas-owned OpenGL resource while current.
 
         Reachable twice for the same widget: once explicitly from
         closeEvent(), and again later from the context's own
@@ -321,21 +334,39 @@ class GLVisualizerCanvas(QOpenGLWidget):
         and has been observed to crash natively when many widgets are
         torn down together.
         """
-        if self._texture0 is None and self._vao is None and self._vbo is None:
+        if all(
+            resource is None
+            for resource in (
+                self._texture0,
+                self._vao,
+                self._vbo,
+                self._program,
+                self._fallback_program,
+            )
+        ):
             return
         if not self.isValid():
             return
         self.makeCurrent()
-        if self._texture0 is not None:
-            self._texture0.destroy()
-            self._texture0 = None
-        if self._vao is not None:
-            self._vao.destroy()
-            self._vao = None
-        if self._vbo is not None:
-            self._vbo.destroy()
-            self._vbo = None
-        self.doneCurrent()
+        try:
+            for attr in ("_texture0", "_vao", "_vbo"):
+                resource = getattr(self, attr)
+                if resource is not None:
+                    try:
+                        resource.destroy()
+                    except Exception as exc:
+                        logger.warning("Failed to release OpenGL %s: %s", attr, exc)
+                    finally:
+                        setattr(self, attr, None)
+
+            # Shader programs are Python-owned, not QObject children, so
+            # dropping these references destroys their wrappers while this
+            # context is still current. initializeGL recompiles the selected
+            # shader and fallback program for the next context.
+            self._program = None
+            self._fallback_program = None
+        finally:
+            self.doneCurrent()
 
     def closeEvent(self, event):
         self.cleanupGL()
@@ -366,7 +397,7 @@ class GLVisualizerCanvas(QOpenGLWidget):
                 logger.warning(f"Failed to load packaged texture {target_img_path}: {e}")
 
     def _build_fallback_program(self):
-        prog = QOpenGLShaderProgram(self)
+        prog = QOpenGLShaderProgram()
         prog.addShaderFromSourceCode(QOpenGLShader.Vertex, VERTEX_SHADER_SOURCE)
         prog.addShaderFromSourceCode(QOpenGLShader.Fragment, FALLBACK_FRAG_SOURCE)
         if prog.link():
@@ -423,7 +454,7 @@ class GLVisualizerCanvas(QOpenGLWidget):
 
         self.shader_load_deferred = False
         self.makeCurrent()
-        new_prog = QOpenGLShaderProgram(self)
+        new_prog = QOpenGLShaderProgram()
         if not new_prog.addShaderFromSourceCode(QOpenGLShader.Vertex, VERTEX_SHADER_SOURCE):
             self.last_error_log = f"Vertex Error:\n{new_prog.log()}"
             return False
