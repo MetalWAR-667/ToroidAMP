@@ -5,6 +5,8 @@ reorder, clear, shuffle, repeat, quick search/filter, and M3U/M3U8 load/save.
 """
 
 import os
+import logging
+import subprocess
 from PySide6.QtWidgets import (
     QWidget, QVBoxLayout, QHBoxLayout, QLabel, QPushButton,
     QListWidget, QListWidgetItem, QFileDialog, QMenu, QAbstractItemView,
@@ -18,6 +20,24 @@ from ..neon import NeonState
 from ..theme import ThemeDefinition
 from ..dialogs import platform_file_dialog_options
 from ...audio.playlist import PlaylistManager, PlaylistItem, SUPPORTED_AUDIO_EXTENSIONS
+
+logger = logging.getLogger(__name__)
+
+
+def open_file_location_in_explorer(filepath: str) -> bool:
+    """Ask Windows Explorer to select an existing file without invoking a shell."""
+    if not os.path.isfile(filepath):
+        logger.warning("Cannot open track location because the file is missing: %s", filepath)
+        return False
+
+    try:
+        subprocess.Popen(
+            ["explorer.exe", "/select,", os.path.normpath(filepath)], shell=False
+        )
+    except OSError as exc:
+        logger.warning("Could not open track location for %s: %s", filepath, exc)
+        return False
+    return True
 
 
 def _make_search_icon(color: str) -> QIcon:
@@ -89,6 +109,8 @@ class PlaylistModule(ModuleShell):
         self.list_widget.setAcceptDrops(True)
         self.list_widget.setSelectionMode(QAbstractItemView.ExtendedSelection)
         self.list_widget.itemDoubleClicked.connect(self._on_item_double_clicked)
+        self.list_widget.setContextMenuPolicy(Qt.CustomContextMenu)
+        self.list_widget.customContextMenuRequested.connect(self._show_item_context_menu)
         self.list_widget.installEventFilter(self)
         self.main_layout.addWidget(self.list_widget, stretch=1)
 
@@ -340,6 +362,24 @@ class PlaylistModule(ModuleShell):
             self.manager.current_index = canonical_idx
             self.refresh()
             self.track_double_clicked.emit(canonical_idx)
+
+    def _show_item_context_menu(self, position: QPoint):
+        """Show the single track action for the row under the pointer."""
+        row_item = self.list_widget.itemAt(position)
+        if row_item is None:
+            return
+
+        canonical_idx = row_item.data(Qt.UserRole)
+        if canonical_idx is None or not 0 <= canonical_idx < len(self.manager):
+            return
+
+        filepath = self.manager.items[canonical_idx].filepath
+        menu = QMenu(self.list_widget)
+        open_location_action = menu.addAction("Open File Location")
+        open_location_action.triggered.connect(
+            lambda checked=False, path=filepath: open_file_location_in_explorer(path)
+        )
+        menu.exec(self.list_widget.mapToGlobal(position))
 
     def _browse_add_files(self):
         filter_str = "Audio Files (*.mp3 *.ogg *.wav *.flac *.mod *.xm *.it *.s3m);;All Files (*.*)"
