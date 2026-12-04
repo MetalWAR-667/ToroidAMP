@@ -166,7 +166,9 @@ def _run(logger: logging.Logger):
     )
 
     # 6. Initialize Voice Service
-    voice_service = VoiceService()
+    voice_service = VoiceService(
+        output_device_preference_provider=lambda: window_manager.session_state.audio_output_device
+    )
     app.aboutToQuit.connect(voice_service.close)
 
     # 7. Command-Line File Arguments Override Policy:

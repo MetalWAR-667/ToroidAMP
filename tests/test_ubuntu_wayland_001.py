@@ -40,6 +40,7 @@ from PySide6.QtCore import Qt, QPoint, QPointF, QEvent
 from PySide6.QtGui import QMouseEvent
 
 from toroidamp.audio.voice import VoiceService
+from toroidamp.audio.output_devices import OutputDevice
 from toroidamp.ui.chassis import UnifiedChassis
 
 _app = QApplication.instance() or QApplication(sys.argv)
@@ -68,14 +69,15 @@ class TestRecordedWelcomeBackend(unittest.TestCase):
     """A decoded bundled recording plays through the existing output backend."""
 
     def test_01_playback_uses_sounddevice_and_shared_device_policy(self):
-        vs = VoiceService()
+        vs = VoiceService(lambda: {"name": "Speakers", "host_api": "Mock API"})
         data = np.zeros((128, 2), dtype="float32")
         with patch("toroidamp.audio.voice.sf.read", return_value=(data, 22050)):
-            with patch("toroidamp.audio.voice.select_output_device", return_value=7) as mock_select:
+            with patch("toroidamp.audio.voice.enumerate_output_devices", return_value=([OutputDevice(7, "Speakers", "Mock API")], None)) as mock_inventory, \
+                 patch("toroidamp.audio.voice.sd.check_output_settings"):
                 with patch("toroidamp.audio.voice.sd.play") as mock_play:
                     with patch("toroidamp.audio.voice.sd.wait") as mock_wait:
                         vs._play_welcome_recording()
-        mock_select.assert_called_once()
+        mock_inventory.assert_called_once()
         mock_play.assert_called_once()
         self.assertEqual(mock_play.call_args.kwargs.get("device"), 7)
         mock_wait.assert_called_once()
@@ -97,7 +99,9 @@ class TestRecordedWelcomeBackend(unittest.TestCase):
 
     def test_04_repeated_recorded_playback_has_no_stale_state(self):
         data = np.zeros((128, 2), dtype="float32")
-        with patch("toroidamp.audio.voice.sf.read", return_value=(data, 22050)):
+        with patch("toroidamp.audio.voice.enumerate_output_devices", return_value=([], None)), patch(
+            "toroidamp.audio.voice.sd.check_output_settings"
+        ), patch("toroidamp.audio.voice.sf.read", return_value=(data, 22050)):
             with patch("toroidamp.audio.voice.sd.play") as mock_play:
                 with patch("toroidamp.audio.voice.sd.wait"):
                     for _ in range(5):

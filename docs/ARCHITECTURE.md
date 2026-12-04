@@ -518,7 +518,11 @@ Expected state includes:
 * window geometry;
 * tray behavior.
 
-QoL-005A stores an output-device preference as the PortAudio device name plus Host API in the existing session JSON and resolves its current enumeration index for display. This inventory and preference do not alter `PlayerEngine` or `VoiceService` routing; applying the selected output is a separate QoL-005B contract.
+QoL-005A stores an output-device preference as the PortAudio device name plus Host API in the existing session JSON; indices remain runtime-only. QoL-005B resolves that identity only when opening an output stream and validates the required channel count, float32 format, and sample rate without modifying `sd.default.device`. A missing, ambiguous, or incompatible request falls back to the platform default and is reported separately from the retained request.
+
+During PLAYING or PAUSED, changing the request leaves the active stream untouched. Stop completes its existing fade; the main thread then finalizes and releases the stream before the next play resolves the latest preference. A failed native close keeps the stream owned by `PlayerEngine` and blocks a replacement stream, preventing overlap. The requested route therefore becomes effective only for a newly opened stream.
+
+The bundled welcome recording resolves the same saved preference when a new welcome starts, using its own convenience stream; a preference change never interrupts an already playing welcome. The existing Linux PipeWire endpoint preference remains in effect when the user requests System Default and an unambiguous compatible PipeWire endpoint exists. If no compatible route can be opened, playback remains stopped and reports an error rather than claiming success.
 
 ### Persistence Technology
 

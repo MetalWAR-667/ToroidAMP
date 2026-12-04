@@ -13,6 +13,7 @@ import numpy as np
 import sounddevice as sd
 
 from .decoders import AudioDecoder, ConventionalDecoder, TrackerDecoder
+from .output_devices import enumerate_output_devices, resolve_output_route
 from .replaygain import estimate_track_gain, apply_safety_limiter
 from ..analysis.audio_frame import AnalysisHandoff
 
@@ -22,19 +23,16 @@ logger = logging.getLogger("toroidamp.player")
 
 
 def select_output_device(query_devices=sd.query_devices):
-    """
-    Capability-based output device policy (Linux audio reliability cut).
-    Prefers a device named 'pipewire' if present, falls back to PortAudio default (None).
-    """
+    """Capability-based legacy policy: prefer PipeWire, otherwise system default."""
     try:
         devices = query_devices()
-    except Exception as e:
-        logger.warning(f"Could not enumerate audio devices, using PortAudio default: {e}")
+    except Exception as exc:
+        logger.warning("Could not enumerate audio devices, using PortAudio default: %s", exc)
         return None
-
-    for idx, dev in enumerate(devices):
-        name = str(dev.get("name", "")).strip().lower()
-        if name == "pipewire" and dev.get("max_output_channels", 0) > 0:
+    for idx, device in enumerate(devices):
+        if str(device.get("name", "")).strip().lower() == "pipewire" and int(
+            device.get("max_output_channels", 0)
+        ) > 0:
             return idx
     return None
 
@@ -102,9 +100,16 @@ class PlayerEngine:
 
         self._stream: sd.OutputStream | None = None
         self._lock = threading.Lock()
+        self._stream_transition_lock = threading.Lock()
         self._position_seconds: float = 0.0
         self._output_device: int | None = None
-        self._output_device_resolved: bool = False
+        self._output_device_preference: dict[str, str] | None = None
+        self._active_output_device_identity: dict[str, str] | None = None
+        self._output_route_fallback_reason: str | None = None
+        self._output_route_error: str | None = None
+        self._deferred_stop_pending = False
+        self._stream_transitioning = False
+        self._stream_release_failed = False
 
         self._eof_pending: bool = False
         self._pending_seek_seconds: float | None = None
@@ -112,6 +117,46 @@ class PlayerEngine:
     @property
     def state(self) -> PlaybackState:
         return self._state
+
+    @property
+    def output_device_preference(self) -> dict[str, str] | None:
+        return dict(self._output_device_preference) if self._output_device_preference else None
+
+    @property
+    def active_output_device_identity(self) -> dict[str, str] | None:
+        return dict(self._active_output_device_identity) if self._active_output_device_identity else None
+
+    @property
+    def output_route_fallback_reason(self) -> str | None:
+        return self._output_route_fallback_reason
+
+    @property
+    def output_route_error(self) -> str | None:
+        return self._output_route_error
+
+    @property
+    def has_active_output_stream(self) -> bool:
+        return self._stream is not None
+
+    @property
+    def output_device_change_pending(self) -> bool:
+        active_matches_request = self._output_device_preference == self._active_output_device_identity
+        if (
+            self._output_device_preference is None
+            and self._active_output_device_identity is not None
+            and self._active_output_device_identity.get("name", "").casefold() == "pipewire"
+        ):
+            active_matches_request = True  # Preserve the established Linux default route policy.
+        return (
+            self._stream is not None
+            and self._state in (PlaybackState.PLAYING, PlaybackState.PAUSED)
+            and not active_matches_request
+        )
+
+    def set_output_device_preference(self, identity: dict[str, str] | None) -> None:
+        """Store the latest logical request; an open stream is never changed here."""
+        with self._lock:
+            self._output_device_preference = dict(identity) if identity else None
 
     @property
     def fade_enabled(self) -> bool:
@@ -323,26 +368,74 @@ class PlayerEngine:
                 return False
 
     def play(self) -> None:
+        # A fade Stop completes on the callback. Finalize on the caller thread
+        # before creating the next stream so the latest preference is resolved.
+        self.finalize_deferred_stop()
         with self._lock:
             if self._active_decoder is None or self._decoder_failed:
                 return
+            if self._stream_transitioning:
+                raise RuntimeError("Audio stream is still being released; retry playback after Stop completes.")
+            if self._stream_release_failed:
+                raise RuntimeError(
+                    "Previous audio stream could not be released; refusing to open another stream."
+                )
 
             self._pause_requested = False
 
             if self._stream is None:
-                if not self._output_device_resolved:
-                    self._output_device = select_output_device()
-                    self._output_device_resolved = True
-
-                self._stream = sd.OutputStream(
+                devices, inventory_error = enumerate_output_devices()
+                if inventory_error:
+                    logger.warning("Could not enumerate audio outputs; using System Default: %s", inventory_error)
+                route = resolve_output_route(
+                    self._output_device_preference,
+                    devices,
                     samplerate=self._sample_rate,
-                    channels=2,
-                    dtype="float32",
-                    callback=self._audio_callback,
-                    blocksize=0,
-                    device=self._output_device,
                 )
-                self._stream.start()
+                if route.error:
+                    self._output_route_error = route.error
+                    raise RuntimeError(route.error)
+                self._output_device = route.device_index
+                self._active_output_device_identity = route.device_identity
+                self._output_route_fallback_reason = route.fallback_reason
+                self._output_route_error = None
+                if route.fallback_reason:
+                    logger.warning("Using System Default for audio output: %s", route.fallback_reason)
+
+                def open_started_stream(device_index):
+                    stream = sd.OutputStream(
+                        samplerate=self._sample_rate,
+                        channels=2,
+                        dtype="float32",
+                        callback=self._audio_callback,
+                        blocksize=0,
+                        device=device_index,
+                    )
+                    try:
+                        stream.start()
+                    except Exception:
+                        try:
+                            stream.close()
+                        except Exception:
+                            pass
+                        raise
+                    return stream
+
+                try:
+                    self._stream = open_started_stream(self._output_device)
+                except Exception as exc:
+                    if self._output_device is None:
+                        self._output_route_error = str(exc)
+                        raise
+                    logger.warning("Selected audio output failed to open; retrying System Default: %s", exc)
+                    self._output_route_fallback_reason = f"selected device failed to open: {exc}"
+                    try:
+                        self._stream = open_started_stream(None)
+                    except Exception as fallback_exc:
+                        self._output_route_error = str(fallback_exc)
+                        raise
+                    self._output_device = None
+                    self._active_output_device_identity = None
 
             was_paused = (self._state == PlaybackState.PAUSED)
             self._state = PlaybackState.PLAYING
@@ -370,13 +463,17 @@ class PlayerEngine:
 
     def stop(self) -> None:
         """Stops playback with a smooth fade-out (standard or 25ms micro-fade)."""
+        immediate = False
         with self._lock:
             self._eof_pending = False
             self._pause_requested = False
             if self._state == PlaybackState.PLAYING and self._fade_envelope > 0.05 and not self._decoder_failed and self._active_decoder is not None:
                 self._fade_state = FadeState.FADING_OUT
+                self._deferred_stop_pending = True
             else:
-                self._do_stop()
+                immediate = True
+        if immediate:
+            self._do_stop()
 
 
     def stop_immediate(self) -> None:
@@ -384,7 +481,17 @@ class PlayerEngine:
         with self._lock:
             self._eof_pending = False
             self._pause_requested = False
-            self._do_stop()
+        self._do_stop()
+        if self._stream_release_failed:
+            raise RuntimeError(self._output_route_error or "Audio stream could not be released.")
+
+    def finalize_deferred_stop(self) -> bool:
+        """Close/reset a completed user Stop from the application thread."""
+        with self._lock:
+            if not self._deferred_stop_pending or self._state != PlaybackState.STOPPED:
+                return False
+        self._do_stop()
+        return True
 
     def _close_outgoing_decoder(self) -> None:
         if self._outgoing_decoder:
@@ -397,25 +504,47 @@ class PlayerEngine:
         self._crossfade_remaining_frames = 0
 
     def _do_stop(self) -> None:
-        self._state = PlaybackState.STOPPED
-        self._fade_state = FadeState.IDLE
-        self._fade_envelope = 0.0
-        self._eof_pending = False
-        self._pending_seek_seconds = None
-        self._close_outgoing_decoder()
-        if self._stream:
-            try:
-                self._stream.stop()
-                self._stream.close()
-            except Exception:
-                pass
-            self._stream = None
-        if self._active_decoder and not self._decoder_failed:
-            try:
-                self._active_decoder.seek(0.0)
-            except Exception:
-                pass
-        self._position_seconds = 0.0
+        """Stop native output without holding the callback coordination lock."""
+        with self._stream_transition_lock:
+            with self._lock:
+                self._deferred_stop_pending = False
+                self._state = PlaybackState.STOPPED
+                self._fade_state = FadeState.IDLE
+                self._fade_envelope = 0.0
+                self._eof_pending = False
+                self._pending_seek_seconds = None
+                stream = self._stream
+                self._stream = None
+                self._stream_transitioning = stream is not None
+            if stream is not None:
+                try:
+                    stream.stop()
+                except Exception as exc:
+                    logger.debug("Audio stream stop failed during cleanup: %s", exc)
+                try:
+                    stream.close()
+                except Exception as exc:
+                    logger.warning("Audio stream close failed during cleanup: %s", exc)
+                    with self._lock:
+                        # Keep ownership visible and block any replacement stream;
+                        # shutdown or a later Stop may retry native release.
+                        self._stream = stream
+                        self._stream_transitioning = False
+                        self._stream_release_failed = True
+                        self._output_route_error = f"Audio stream could not be released: {exc}"
+                    return
+            with self._lock:
+                self._stream_transitioning = False
+                self._close_outgoing_decoder()
+                self._stream_release_failed = False
+                self._output_route_error = None
+                self._active_output_device_identity = None
+                if self._active_decoder and not self._decoder_failed:
+                    try:
+                        self._active_decoder.seek(0.0)
+                    except Exception:
+                        pass
+                self._position_seconds = 0.0
 
     def seek(self, target_seconds: float) -> bool:
         """
@@ -446,7 +575,11 @@ class PlayerEngine:
                 return False
 
     def close(self) -> None:
-        self.stop_immediate()
+        try:
+            self.stop_immediate()
+        except RuntimeError as exc:
+            logger.error("PlayerEngine cannot safely close decoders while output is active: %s", exc)
+            return
         with self._lock:
             self._close_outgoing_decoder()
             if self._conventional_decoder:

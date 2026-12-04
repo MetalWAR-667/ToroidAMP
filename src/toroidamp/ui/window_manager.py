@@ -59,6 +59,7 @@ class WindowManager(QWidget):
 
         # Load session state
         self.session_state = self.session_manager.load()
+        self.player_engine.set_output_device_preference(self.session_state.audio_output_device)
         # QoL-005A: resolve the saved logical identity for Preferences only.
         # This enumerates PortAudio metadata and never opens or changes a stream.
         self._refresh_output_device_inventory()
@@ -327,6 +328,7 @@ class WindowManager(QWidget):
                 self.output_device_inventory,
                 self.output_inventory_error,
             )
+        self._update_preferences_output_status()
         self._preferences_dialog.show()
         self._preferences_dialog.raise_()
         self._preferences_dialog.activateWindow()
@@ -354,7 +356,21 @@ class WindowManager(QWidget):
         self.session_state.audio_output_device = (
             self._preferences_dialog.audio_output_device_preference
         )
+        self.player_engine.set_output_device_preference(self.session_state.audio_output_device)
         self.session_manager.save()
+        self._update_preferences_output_status()
+
+    def _update_preferences_output_status(self):
+        dialog = self._preferences_dialog
+        if dialog is None:
+            return
+        dialog.update_output_route_status(
+            self.player_engine.active_output_device_identity,
+            self.player_engine.output_device_change_pending,
+            self.player_engine.output_route_fallback_reason,
+            self.player_engine.output_route_error,
+            self.player_engine.has_active_output_stream,
+        )
 
     def _on_fade_toggled(self, enabled: bool):
         self.player_engine.fade_enabled = enabled
@@ -835,6 +851,8 @@ class WindowManager(QWidget):
                 self.dock_module(self.pl_mod, "right")
 
     def _tick(self):
+        self.player_engine.finalize_deferred_stop()
+        self._update_preferences_output_status()
         # 0. Check and Handle Decoder Failure from Audio Thread
         has_error, failed_path, error_msg = self.player_engine.check_and_clear_error()
         if has_error:

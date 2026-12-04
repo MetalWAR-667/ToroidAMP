@@ -8,15 +8,19 @@ from unittest.mock import patch
 import numpy as np
 
 from toroidamp.audio.voice import VoiceService, _resolve_welcome_recording
+from toroidamp.audio.output_devices import OutputDevice
 
 REPO_ROOT = Path(__file__).resolve().parents[1]
 WELCOME = REPO_ROOT / "assets" / "welcome_voice" / "sample-toroidamp.ogg"
 
 
 def _play_with_mocked_audio(service):
-    with patch("toroidamp.audio.voice.sd.play") as play, patch(
+    service._output_device_preference_provider = lambda: {"name": "Mock output", "host_api": "Mock API"}
+    with patch("toroidamp.audio.voice.enumerate_output_devices", return_value=([OutputDevice(7, "Mock output", "Mock API")], None)), patch(
+        "toroidamp.audio.voice.sd.check_output_settings"
+    ), patch("toroidamp.audio.voice.sd.play") as play, patch(
         "toroidamp.audio.voice.sd.wait"
-    ) as wait, patch("toroidamp.audio.voice.select_output_device", return_value=7):
+    ) as wait:
         service.speak_startup_phrase_async()
         service._thread.join(timeout=2)
     return play, wait
@@ -76,7 +80,9 @@ def test_close_interrupts_active_welcome_and_joins_worker():
         entered_wait.set()
         stopped.wait(timeout=2)
 
-    with patch("toroidamp.audio.voice.sf.read", return_value=(np.zeros((16, 2), dtype=np.float32), 22050)), patch(
+    with patch("toroidamp.audio.voice.enumerate_output_devices", return_value=([], None)), patch(
+        "toroidamp.audio.voice.sd.check_output_settings"
+    ), patch("toroidamp.audio.voice.sf.read", return_value=(np.zeros((16, 2), dtype=np.float32), 22050)), patch(
         "toroidamp.audio.voice.sd.play"
     ), patch("toroidamp.audio.voice.sd.wait", side_effect=wait_for_stream), patch(
         "toroidamp.audio.voice.sd.stop", side_effect=lambda: stopped.set()

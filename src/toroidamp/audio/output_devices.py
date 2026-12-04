@@ -21,6 +21,7 @@ class OutputDevice:
     index: int
     name: str
     host_api: str
+    max_output_channels: int = 2
 
     @property
     def identity(self) -> dict[str, str]:
@@ -53,7 +54,12 @@ def enumerate_output_devices(
                 host_api = str(host_apis[host_api_index].get("name", host_api)).strip() or host_api
             if not name:
                 name = "Unnamed output device"
-            devices.append(OutputDevice(index=index, name=name, host_api=host_api))
+            devices.append(OutputDevice(
+                index=index,
+                name=name,
+                host_api=host_api,
+                max_output_channels=int(raw.get("max_output_channels", 0)),
+            ))
         except (AttributeError, TypeError, ValueError):
             logger.debug("Skipping malformed PortAudio device record at runtime index %s", index)
 
@@ -80,6 +86,76 @@ def resolve_output_device(
     if len(matches) > 1:
         return None, "ambiguous"
     return matches[0], None
+
+
+@dataclass(frozen=True)
+class OutputRoute:
+    """Effective runtime route for the fixed PlayerEngine output format."""
+
+    device_index: int | None
+    device_identity: dict[str, str] | None
+    fallback_reason: str | None = None
+    error: str | None = None
+
+
+def resolve_output_route(
+    identity: dict[str, str] | None,
+    devices: list[OutputDevice],
+    check_output_settings: Callable | None = None,
+    *,
+    channels: int = 2,
+    dtype: str = "float32",
+    samplerate: int = 44100,
+) -> OutputRoute:
+    """Resolve and validate a requested route; use System Default on any mismatch."""
+    if check_output_settings is None:
+        check_output_settings = sd.check_output_settings
+
+    def compatible(device_index: int | None) -> tuple[bool, str | None]:
+        if device_index is not None:
+            device = next((entry for entry in devices if entry.index == device_index), None)
+            if device is None or device.max_output_channels < channels:
+                return False, f"requires at least {channels} output channels"
+        try:
+            check_output_settings(
+                device=device_index,
+                channels=channels,
+                dtype=dtype,
+                samplerate=samplerate,
+            )
+            return True, None
+        except Exception as exc:
+            return False, str(exc)
+
+    requested, resolution_issue = resolve_output_device(identity, devices)
+    if identity is None:
+        # Preserve the existing Linux PipeWire preference when that endpoint
+        # is present; Windows and other backends continue using PortAudio's
+        # true System Default (`None`).
+        pipewire = [device for device in devices if device.name.casefold() == "pipewire"]
+        requested = pipewire[0] if len(pipewire) == 1 else None
+        resolution_issue = None
+
+    if requested is not None:
+        ok, reason = compatible(requested.index)
+        if ok:
+            return OutputRoute(requested.index, requested.identity)
+        fallback_reason = (
+            f"saved device is incompatible: {reason}" if identity is not None
+            else f"PipeWire endpoint is incompatible: {reason}"
+        )
+    elif identity is not None:
+        fallback_reason = f"saved device could not be resolved: {resolution_issue}"
+    else:
+        fallback_reason = None
+
+    ok, reason = compatible(None)
+    if not ok:
+        detail = f"System Default is incompatible: {reason}"
+        if fallback_reason:
+            detail = f"{fallback_reason}; {detail}"
+        return OutputRoute(None, None, fallback_reason, detail)
+    return OutputRoute(None, None, fallback_reason)
 
 
 def output_device_labels(devices: list[OutputDevice]) -> list[str]:

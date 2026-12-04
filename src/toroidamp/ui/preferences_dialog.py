@@ -38,13 +38,16 @@ class PreferencesDialog(QDialog):
         self.output_device_combo.setObjectName("outputDeviceCombo")
         self.output_device_combo.activated.connect(self._on_output_device_activated)
         self.output_device_note = QLabel(
-            "Saved preference only. QoL-005B will apply it; current audio output is unchanged."
+            "Output device will change when playback stops."
         )
         self.output_device_note.setObjectName("outputDevicePendingNote")
         self.output_device_note.setWordWrap(True)
         self.output_device_warning = QLabel()
         self.output_device_warning.setObjectName("outputDeviceWarning")
         self.output_device_warning.setWordWrap(True)
+        self.output_device_status = QLabel()
+        self.output_device_status.setObjectName("outputDeviceStatus")
+        self.output_device_status.setWordWrap(True)
 
         buttons = QDialogButtonBox(QDialogButtonBox.Ok | QDialogButtonBox.Cancel)
         buttons.accepted.connect(self.accept)
@@ -55,6 +58,7 @@ class PreferencesDialog(QDialog):
         layout.addWidget(self.output_device_label)
         layout.addWidget(self.output_device_combo)
         layout.addWidget(self.output_device_note)
+        layout.addWidget(self.output_device_status)
         layout.addWidget(self.output_device_warning)
         layout.addWidget(buttons)
         self.set_play_welcome_announcement(play_welcome_announcement)
@@ -62,6 +66,7 @@ class PreferencesDialog(QDialog):
         self._output_selection_activated = False
         self._inventory_error = inventory_error
         self.refresh_output_devices(audio_output_device, output_devices, inventory_error)
+        self.update_output_route_status(None, False, None, None, False)
 
         theme_manager = ThemeManager.get_instance()
         apply_theme_slot = self.apply_theme
@@ -143,6 +148,37 @@ class PreferencesDialog(QDialog):
         if self._inventory_error is None:
             self.output_device_warning.clear()
 
+    def update_output_route_status(
+        self,
+        active_identity: dict[str, str] | None,
+        change_pending: bool,
+        fallback_reason: str | None,
+        route_error: str | None,
+        stream_active: bool,
+    ) -> None:
+        """Show requested and effective runtime routes independently."""
+        requested = self.audio_output_device_preference
+        requested_label = (
+            f"{requested['name']} — {requested['host_api']}" if requested else "System Default"
+        )
+        active_label = (
+            f"{active_identity['name']} — {active_identity['host_api']}"
+            if active_identity else "System Default"
+        )
+        if change_pending:
+            self.output_device_note.setText("Output device will change when playback stops.")
+        else:
+            self.output_device_note.setText("Output device selection is applied when an audio stream opens.")
+        if stream_active:
+            status = f"Requested: {requested_label}. Active: {active_label}."
+        else:
+            status = f"Requested: {requested_label}. Effective route will be resolved when the next audio stream opens."
+        if stream_active and fallback_reason:
+            status += f" Using System Default because {fallback_reason}."
+        if route_error:
+            status += f" Audio output could not be opened: {route_error}"
+        self.output_device_status.setText(status)
+
     def apply_theme(self, theme: ThemeDefinition) -> None:
         palette = theme.palette
         self.setStyleSheet(f"""
@@ -163,6 +199,7 @@ class PreferencesDialog(QDialog):
             }}
             QLabel {{ color: {palette.text_secondary}; }}
             QLabel#outputDevicePendingNote {{ color: {palette.text_muted}; }}
+            QLabel#outputDeviceStatus {{ color: {palette.text_secondary}; }}
             QLabel#outputDeviceWarning {{ color: {palette.warning}; }}
             QComboBox {{
                 color: {palette.text_primary};

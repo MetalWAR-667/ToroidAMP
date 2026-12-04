@@ -163,7 +163,7 @@ class TestQol005A(unittest.TestCase):
         devices = self._inventory()
         dialog = PreferencesDialog(output_devices=devices)
         self.assertEqual(dialog.output_device_combo.itemText(0), "System Default")
-        self.assertIn("QoL-005B", dialog.output_device_note.text())
+        self.assertIn("applied when an audio stream opens", dialog.output_device_note.text())
         self.assertIn("QComboBox", dialog.styleSheet())
         self.assertIn("#00f0ff", dialog.styleSheet())
         self.themes.set_theme("cyber_yellow")
@@ -204,6 +204,7 @@ class TestQol005A(unittest.TestCase):
 
                 saved = SessionManager(custom_path=str(Path(tmp) / "session.json")).load()
                 self.assertEqual(saved.audio_output_device, device.identity)
+                self.assertEqual(player.output_device_preference, device.identity)
                 self.assertEqual(player.state, before_state)
                 self.assertEqual(before_state, PlaybackState.STOPPED)
                 self.assertEqual(player.position, before_position)

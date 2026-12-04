@@ -7,8 +7,8 @@ Focused regression tests for:
        PortAudio's own default everywhere else). Fully mocked -- no real
        audio hardware required, no platform-name branching asserted.
   5-6. PlayerEngine.play() stream configuration: blocksize=0 (PortAudio-
-       negotiated), device resolved once and cached, not re-queried on
-       every play().
+       negotiated), route resolved once at stream creation and retained
+       across pause/resume.
   7-9. Vectorized fade-envelope computation is equivalent to the original
        per-sample loop for FADING_IN, FADING_OUT, and a fade completing
        mid-chunk.
@@ -101,14 +101,16 @@ class TestPlayerStreamConfiguration(unittest.TestCase):
         player._active_decoder = DummyDecoder()
 
         captured = {}
-        real_output_stream = __import__("sounddevice").OutputStream
-
-        class CapturingStream(real_output_stream):
+        class CapturingStream:
             def __init__(self, *args, **kwargs):
                 captured.update(kwargs)
-                super().__init__(*args, **kwargs)
+            def start(self): pass
+            def stop(self): pass
+            def close(self): pass
 
-        with patch("toroidamp.audio.player.sd.OutputStream", CapturingStream):
+        with patch("toroidamp.audio.player.enumerate_output_devices", return_value=([], None)), \
+             patch("toroidamp.audio.player.sd.check_output_settings"), \
+             patch("toroidamp.audio.player.sd.OutputStream", CapturingStream):
             player.play()
         try:
             self.assertEqual(captured.get("blocksize"), 0)
@@ -120,19 +122,15 @@ class TestPlayerStreamConfiguration(unittest.TestCase):
         player = PlayerEngine(handoff=handoff)
         player._active_decoder = DummyDecoder()
 
-        call_count = {"n": 0}
-
-        def counting_select():
-            call_count["n"] += 1
-            return None
-
-        with patch("toroidamp.audio.player.select_output_device", counting_select):
+        with patch("toroidamp.audio.player.enumerate_output_devices", return_value=([], None)) as inventory, \
+             patch("toroidamp.audio.player.sd.check_output_settings"), \
+             patch("toroidamp.audio.player.sd.OutputStream", side_effect=lambda **kwargs: MagicMock()):
             player.play()
             player.pause()
             player.play()
         player.stop_immediate()
 
-        self.assertEqual(call_count["n"], 1, "device selection must be resolved once, not re-queried on every play()")
+        self.assertEqual(inventory.call_count, 1, "route resolution occurs once for the stream, not on pause/resume")
 
 
 class TestFadeEnvelopeVectorizedEquivalence(unittest.TestCase):
@@ -214,7 +212,9 @@ class TestVoiceServiceLifecycle(unittest.TestCase):
         from threading import Event
         vs = VoiceService()
         entered_wait = Event()
-        with patch("toroidamp.audio.voice.sf.read", return_value=(np.zeros((4, 2), dtype=np.float32), 22050)), \
+        with patch("toroidamp.audio.voice.enumerate_output_devices", return_value=([], None)), \
+             patch("toroidamp.audio.voice.sd.check_output_settings"), \
+             patch("toroidamp.audio.voice.sf.read", return_value=(np.zeros((4, 2), dtype=np.float32), 22050)), \
              patch("toroidamp.audio.voice.sd.play"), \
              patch("toroidamp.audio.voice.sd.wait", side_effect=lambda: entered_wait.set()), \
              patch("toroidamp.audio.voice.sd.stop"):

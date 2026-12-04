@@ -7,7 +7,7 @@ import threading
 import sounddevice as sd
 import soundfile as sf
 
-from .player import select_output_device
+from .output_devices import enumerate_output_devices, resolve_output_route
 from ..resources import resolve_package_asset
 
 logger = logging.getLogger("toroidamp.voice")
@@ -32,12 +32,13 @@ class VoiceService:
 
     STARTUP_LINE = "ToroidAMP... It really warps the toroid's ass!"
 
-    def __init__(self):
+    def __init__(self, output_device_preference_provider=None):
         self._thread: threading.Thread | None = None
         self._is_speaking = False
         self._closed = threading.Event()
         self._playing = threading.Event()
         self._state_lock = threading.Lock()
+        self._output_device_preference_provider = output_device_preference_provider
 
     @property
     def is_speaking(self) -> bool:
@@ -73,12 +74,43 @@ class VoiceService:
                 logger.warning("Welcome recording skipped: another voice playback is active.")
                 return
             playback_lock_held = True
-            device = select_output_device()
+            preference = None
+            if self._output_device_preference_provider is not None:
+                try:
+                    preference = self._output_device_preference_provider()
+                except Exception as exc:
+                    logger.warning("Could not read saved output preference for welcome audio: %s", exc)
+            devices, inventory_error = enumerate_output_devices()
+            if inventory_error:
+                logger.warning("Could not enumerate outputs for welcome audio; using System Default: %s", inventory_error)
+            route = resolve_output_route(
+                preference,
+                devices,
+                channels=int(audio.shape[1]),
+                samplerate=int(sample_rate),
+            )
+            if route.error:
+                logger.warning("Welcome audio has no compatible output route: %s", route.error)
+                return
+            device = route.device_index
+            if route.fallback_reason:
+                logger.warning("Welcome audio is using System Default: %s", route.fallback_reason)
             with self._state_lock:
                 if self._closed.is_set():
                     return
                 self._playing.set()
-                sd.play(audio, samplerate=sample_rate, device=device)
+                try:
+                    sd.play(audio, samplerate=sample_rate, device=device)
+                except Exception as exc:
+                    if device is None:
+                        raise
+                    logger.warning("Preferred output failed for welcome audio; retrying System Default: %s", exc)
+                    route_error = exc
+                    try:
+                        sd.play(audio, samplerate=sample_rate, device=None)
+                    except Exception:
+                        self._playing.clear()
+                        raise route_error
             sd.wait()
             logger.info("Welcome recording playback completed.")
         except Exception as exc:
