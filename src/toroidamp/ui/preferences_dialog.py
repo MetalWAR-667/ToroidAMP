@@ -1,15 +1,30 @@
 """Small reusable dialog for user preferences."""
 
-from PySide6.QtCore import Qt
-from PySide6.QtWidgets import QCheckBox, QDialog, QDialogButtonBox, QVBoxLayout
+from collections import Counter
 
+from PySide6.QtCore import Qt
+from PySide6.QtWidgets import QCheckBox, QComboBox, QDialog, QDialogButtonBox, QLabel, QVBoxLayout
+
+from ..audio.output_devices import (
+    OutputDevice,
+    enumerate_output_devices,
+    output_device_labels,
+    resolve_output_device,
+)
 from .theme import ThemeDefinition, ThemeManager, disconnect_theme_listener
 
 
 class PreferencesDialog(QDialog):
     """Preferences surface containing only settings that are currently available."""
 
-    def __init__(self, play_welcome_announcement: bool = True, parent=None):
+    def __init__(
+        self,
+        play_welcome_announcement: bool = True,
+        audio_output_device: dict[str, str] | None = None,
+        parent=None,
+        output_devices: list[OutputDevice] | None = None,
+        inventory_error: str | None = None,
+    ):
         super().__init__(parent)
         self.setWindowTitle("Preferences")
         self.setWindowModality(Qt.NonModal)
@@ -17,6 +32,19 @@ class PreferencesDialog(QDialog):
 
         self.play_welcome_checkbox = QCheckBox("Play welcome announcement")
         self.play_welcome_checkbox.setObjectName("playWelcomeAnnouncement")
+        self.output_device_label = QLabel("Preferred output device")
+        self.output_device_label.setObjectName("outputDeviceLabel")
+        self.output_device_combo = QComboBox()
+        self.output_device_combo.setObjectName("outputDeviceCombo")
+        self.output_device_combo.activated.connect(self._on_output_device_activated)
+        self.output_device_note = QLabel(
+            "Saved preference only. QoL-005B will apply it; current audio output is unchanged."
+        )
+        self.output_device_note.setObjectName("outputDevicePendingNote")
+        self.output_device_note.setWordWrap(True)
+        self.output_device_warning = QLabel()
+        self.output_device_warning.setObjectName("outputDeviceWarning")
+        self.output_device_warning.setWordWrap(True)
 
         buttons = QDialogButtonBox(QDialogButtonBox.Ok | QDialogButtonBox.Cancel)
         buttons.accepted.connect(self.accept)
@@ -24,8 +52,16 @@ class PreferencesDialog(QDialog):
 
         layout = QVBoxLayout(self)
         layout.addWidget(self.play_welcome_checkbox)
+        layout.addWidget(self.output_device_label)
+        layout.addWidget(self.output_device_combo)
+        layout.addWidget(self.output_device_note)
+        layout.addWidget(self.output_device_warning)
         layout.addWidget(buttons)
         self.set_play_welcome_announcement(play_welcome_announcement)
+        self._saved_output_device = dict(audio_output_device) if audio_output_device else None
+        self._output_selection_activated = False
+        self._inventory_error = inventory_error
+        self.refresh_output_devices(audio_output_device, output_devices, inventory_error)
 
         theme_manager = ThemeManager.get_instance()
         apply_theme_slot = self.apply_theme
@@ -41,6 +77,71 @@ class PreferencesDialog(QDialog):
 
     def set_play_welcome_announcement(self, enabled: bool) -> None:
         self.play_welcome_checkbox.setChecked(bool(enabled))
+
+    @property
+    def audio_output_device_preference(self) -> dict[str, str] | None:
+        """Return the deliberate choice, preserving unavailable saved identities until changed."""
+        if self._output_selection_activated:
+            identity = self.output_device_combo.currentData()
+            return dict(identity) if isinstance(identity, dict) else None
+        return dict(self._saved_output_device) if self._saved_output_device else None
+
+    def refresh_output_devices(
+        self,
+        saved_identity: dict[str, str] | None = None,
+        output_devices: list[OutputDevice] | None = None,
+        inventory_error: str | None = None,
+    ) -> None:
+        """Refresh inventory when the dialog opens; this is a query only, not hotplug monitoring."""
+        if output_devices is None and inventory_error is None:
+            output_devices, inventory_error = enumerate_output_devices()
+        output_devices = output_devices or []
+        self._saved_output_device = dict(saved_identity) if saved_identity else None
+        self._output_selection_activated = False
+        self._inventory_error = inventory_error
+
+        resolved, resolution_error = resolve_output_device(saved_identity, output_devices)
+        self.output_device_combo.clear()
+        self.output_device_combo.addItem("System Default", None)
+        labels = output_device_labels(output_devices)
+        for device, label in zip(output_devices, labels):
+            self.output_device_combo.addItem(label, device.identity)
+
+        if resolved is not None:
+            for row, device in enumerate(output_devices, start=1):
+                if device.index == resolved.index:
+                    self.output_device_combo.setCurrentIndex(row)
+                    break
+
+        # Identical name+Host API rows cannot be persisted unambiguously.
+        identity_totals = Counter((device.name, device.host_api) for device in output_devices)
+        for row, (device, label) in enumerate(zip(output_devices, labels), start=1):
+            if identity_totals[(device.name, device.host_api)] > 1:
+                item = self.output_device_combo.model().item(row)
+                if item is not None:
+                    item.setEnabled(False)
+                    item.setToolTip("Duplicate logical identity; cannot be resolved safely on startup.")
+
+        if inventory_error:
+            warning = f"Audio outputs could not be enumerated: {inventory_error}. Saved preference is preserved."
+        elif resolution_error == "missing":
+            warning = (
+                f"Saved device not found: {saved_identity['name']} — {saved_identity['host_api']}. "
+                "System Default is shown; the saved preference is preserved unless you choose another option."
+            )
+        elif resolution_error == "ambiguous":
+            warning = (
+                f"Saved device is ambiguous: {saved_identity['name']} — {saved_identity['host_api']}. "
+                "System Default is shown; the saved preference is preserved unless you choose another option."
+            )
+        else:
+            warning = ""
+        self.output_device_warning.setText(warning)
+
+    def _on_output_device_activated(self, _index: int) -> None:
+        self._output_selection_activated = True
+        if self._inventory_error is None:
+            self.output_device_warning.clear()
 
     def apply_theme(self, theme: ThemeDefinition) -> None:
         palette = theme.palette
@@ -59,6 +160,22 @@ class PreferencesDialog(QDialog):
             QCheckBox::indicator:checked {{
                 background-color: {palette.primary};
                 border-color: {palette.primary};
+            }}
+            QLabel {{ color: {palette.text_secondary}; }}
+            QLabel#outputDevicePendingNote {{ color: {palette.text_muted}; }}
+            QLabel#outputDeviceWarning {{ color: {palette.warning}; }}
+            QComboBox {{
+                color: {palette.text_primary};
+                background-color: {palette.bg_control};
+                border: 1px solid {palette.border_control};
+                padding: 5px;
+            }}
+            QComboBox QAbstractItemView {{
+                color: {palette.text_primary};
+                background-color: {palette.bg_surface};
+                selection-background-color: {palette.bg_surface_alt};
+                selection-color: {palette.primary};
+                border: 1px solid {palette.primary};
             }}
             QPushButton {{
                 color: {palette.text_primary};

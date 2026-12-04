@@ -58,6 +58,7 @@ class SessionState:
     close_to_tray: bool = True
     theme_id: str = "default"
     play_welcome_announcement: bool = True
+    audio_output_device: dict[str, str] | None = None
 
     # Visualizer Settings
     visualizer_parameters: dict[str, dict[str, float]] = field(default_factory=dict) # {vis_id: {param_name: val}}
@@ -140,6 +141,20 @@ class SessionManager:
             chassis_d = data.get("chassis_pos", {})
             vis_d = data.get("vis_module", {})
             pl_d = data.get("pl_module", {})
+            output_device = data.get("audio_output_device")
+            if (
+                not isinstance(output_device, dict)
+                or not isinstance(output_device.get("name"), str)
+                or not output_device.get("name", "").strip()
+                or not isinstance(output_device.get("host_api"), str)
+                or not output_device.get("host_api", "").strip()
+            ):
+                output_device = None
+            else:
+                output_device = {
+                    "name": output_device["name"],
+                    "host_api": output_device["host_api"],
+                }
 
             self.state = SessionState(
                 version=data.get("version", 1),
@@ -154,6 +169,7 @@ class SessionManager:
                 close_to_tray=bool(data.get("close_to_tray", True)),
                 theme_id=str(data.get("theme_id", "default")) if str(data.get("theme_id", "default")) in ("default", "cyber_yellow") else "default",
                 play_welcome_announcement=bool(data.get("play_welcome_announcement", True)),
+                audio_output_device=output_device,
 
                 chassis_pos=WindowPosition(
                     x=int(chassis_d.get("x", 250)),

@@ -514,8 +514,11 @@ Expected state includes:
 * shuffle/repeat state;
 * selected visualizer;
 * visualizer preferences;
+* preferred output-device identity;
 * window geometry;
 * tray behavior.
+
+QoL-005A stores an output-device preference as the PortAudio device name plus Host API in the existing session JSON and resolves its current enumeration index for display. This inventory and preference do not alter `PlayerEngine` or `VoiceService` routing; applying the selected output is a separate QoL-005B contract.
 
 ### Persistence Technology
 

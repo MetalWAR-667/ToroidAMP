@@ -25,6 +25,7 @@ from .media_keys import WindowsGlobalMediaKeys
 from .osd import TrackChangeOSD
 
 from ..audio.player import PlayerEngine, PlaybackState
+from ..audio.output_devices import enumerate_output_devices, resolve_output_device
 from ..audio.playlist import PlaylistManager, collect_audio_files
 from ..analysis.audio_frame import AnalysisHandoff, AudioFrame
 from ..session import SessionManager, SessionState, WindowPosition, ModulePosition
@@ -58,6 +59,9 @@ class WindowManager(QWidget):
 
         # Load session state
         self.session_state = self.session_manager.load()
+        # QoL-005A: resolve the saved logical identity for Preferences only.
+        # This enumerates PortAudio metadata and never opens or changes a stream.
+        self._refresh_output_device_inventory()
 
         # Initialize ThemeManager with restored theme before constructing UI
         self.theme_manager = ThemeManager.get_instance()
@@ -303,25 +307,52 @@ class WindowManager(QWidget):
         self.tray_icon.preferences_requested.connect(self._open_preferences)
 
     def _open_preferences(self):
+        # Refresh only when the user opens Preferences; this is not hotplug polling.
+        self._refresh_output_device_inventory()
         if self._preferences_dialog is None:
             self._preferences_dialog = PreferencesDialog(
                 self.session_state.play_welcome_announcement,
+                audio_output_device=self.session_state.audio_output_device,
                 parent=self,
+                output_devices=self.output_device_inventory,
+                inventory_error=self.output_inventory_error,
             )
             self._preferences_dialog.accepted.connect(self._save_preferences)
         else:
             self._preferences_dialog.set_play_welcome_announcement(
                 self.session_state.play_welcome_announcement
             )
+            self._preferences_dialog.refresh_output_devices(
+                self.session_state.audio_output_device,
+                self.output_device_inventory,
+                self.output_inventory_error,
+            )
         self._preferences_dialog.show()
         self._preferences_dialog.raise_()
         self._preferences_dialog.activateWindow()
+
+    def _refresh_output_device_inventory(self):
+        self.output_device_inventory, self.output_inventory_error = enumerate_output_devices()
+        self.resolved_output_device, self.output_device_resolution_error = resolve_output_device(
+            self.session_state.audio_output_device,
+            self.output_device_inventory,
+        )
+        if self.output_inventory_error:
+            logger.warning("Audio output inventory unavailable: %s", self.output_inventory_error)
+        elif self.output_device_resolution_error:
+            logger.warning(
+                "Saved audio output preference could not be resolved (%s); System Default is shown",
+                self.output_device_resolution_error,
+            )
 
     def _save_preferences(self):
         if self._preferences_dialog is None:
             return
         self.session_state.play_welcome_announcement = (
             self._preferences_dialog.play_welcome_announcement
+        )
+        self.session_state.audio_output_device = (
+            self._preferences_dialog.audio_output_device_preference
         )
         self.session_manager.save()
 
