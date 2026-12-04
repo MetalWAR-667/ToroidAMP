@@ -32,20 +32,6 @@ dependencies = [
     "numpy>=1.24.0",
     "sounddevice>=0.4.6",
     "soundfile>=0.12.0",
-    # RC-069-002: voice.py's startup identity line (part of the documented
-    # core startup/shutdown lifecycle) actually imports pyttsx3 — previously
-    # undeclared, "working" only because it happened to be installed
-    # out-of-band in every development venv so far. pyttsx3 itself is
-    # cross-platform (different native TTS backends per OS); pywin32/comtypes
-    # are specifically its Windows SAPI5 backend's own dependencies, so they
-    # carry an explicit platform marker rather than being forced onto every
-    # OS. voice.py's existing `try/except ImportError` (TTS_AVAILABLE flag)
-    # is left completely unchanged — this declaration makes the currently-
-    # working dev experience reproducible on a clean install, it does not
-    # remove the defensive fallback.
-    "pyttsx3>=2.90",
-    "pywin32>=305; sys_platform == 'win32'",
-    "comtypes>=1.1.14; sys_platform == 'win32'",
 ]
 # RC-069-002: `miniaudio` was previously declared here but is never imported
 # anywhere in src/toroidamp (verified by direct search) — ConventionalDecoder

@@ -161,6 +161,7 @@ def _run(logger: logging.Logger):
 
     # 6. Initialize Voice Service
     voice_service = VoiceService()
+    app.aboutToQuit.connect(voice_service.close)
 
     # 7. Command-Line File Arguments Override Policy:
     cli_files = [os.path.abspath(f) for f in sys.argv[1:] if os.path.isfile(f)]
@@ -177,6 +178,7 @@ def _run(logger: logging.Logger):
 
     exit_code = app.exec()
 
+    voice_service.close()
     player.close()
     sys.exit(exit_code)
 

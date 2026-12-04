@@ -1,6 +1,6 @@
 # 06 — Auditoría de dependencias: libxmp, pygame-ce y voz
 
-> Estado: **PROPUESTA / PENDIENTE DE REVISIÓN**. Ningún cambio de código ha sido realizado.
+> Estado: **AUDITORÍA HISTÓRICA**. P-C se implementó en AUDIO-QOL-001; P-A, P-B y P-D siguen siendo propuestas independientes y no implementadas.
 > Fecha: 2026-10-15
 > Alcance: análisis y propuesta. Cada acción descrita aquí requiere aprobación explícita y su propio corte de trabajo.
 
@@ -18,7 +18,7 @@ Sí existen **tres puntos concretos** donde una dependencia está mal ubicada o 
 |---|-------------|----------|-----------|
 | A | libxmp (vía pygame-ce) | Reproducción de trackers acoplada al empaquetado interno de una librería de gráficos | **Alta** (riesgo de rotura silenciosa) |
 | B | pygame-ce | Forma parte del contrato `Visualizer`; dos frameworks gráficos conviviendo | Media (deuda arquitectónica) |
-| C | pyttsx3 + pywin32 + comtypes | Tres dependencias para una frase de arranque; no funciona en Linux | Baja (higiene) |
+| C | pyttsx3 + pywin32 + comtypes | Hallazgo histórico: tres dependencias para una frase de arranque; no funcionaba en Linux. Resuelto por AUDIO-QOL-001 | Cerrado |
 
 Hallazgo adicional no relacionado con dependencias:
 
@@ -82,11 +82,12 @@ def render(self, surface: pygame.Surface, frame: AudioFrame, dt: float) -> None
 
 `src/toroidamp/audio/voice.py`
 
-- pyttsx3 (+ pywin32 + comtypes en Windows) para sintetizar una frase fija.
-- En Linux está deshabilitada (LINUX-TTS-001) por problemas de ciclo de vida de eSpeak.
-- Ya existe una ruta que decodifica WAV con `soundfile` y lo reproduce por el pipeline normal.
+- Histórico (antes de AUDIO-QOL-001): pyttsx3 (+ pywin32 + comtypes en Windows) sintetizaba una frase fija; Linux la tenía deshabilitada (LINUX-TTS-001) por problemas de ciclo de vida de eSpeak.
+- El backend actual decodifica el OGG oficial con `soundfile` y lo reproduce con `sounddevice`.
 
 **Observación:** si la frase es siempre la misma, sintetizarla en cada arranque no aporta nada. Un `.ogg`/`.wav` pregrabado ofrece el mismo resultado en Windows y Linux con cero dependencias nuevas.
+
+**Resolución AUDIO-QOL-001 — CLOSED / MANUAL PASS / REVIEW PASS:** implementada con `assets/welcome_voice/sample-toroidamp.ogg`. `VoiceService` decodifica con `soundfile` y reproduce de forma asíncrona con `sounddevice`; el build Windows copia el recurso bajo el paquete para la resolución frozen. `pyttsx3`, `pywin32` y `comtypes` se retiraron de dependencias y avisos. La validación manual de audio fue confirmada por Metal.
 
 ### D. Errores de render silenciados
 
@@ -142,12 +143,11 @@ Nota técnica: en cualquier opción distinta de B0, el primer paso sería **extr
 
 **Recomendación del auditor:** B3 — pero el criterio decisivo es tuyo: ¿el modo CPU debe sobrevivir como fallback sin GPU, o no?
 
-### P-C — Voz pregrabada *(opcional, baja prioridad)*
+### P-C — Voz pregrabada *(completada; AUDIO-QOL-001)*
 
-- Generar una vez el audio de la frase, guardarlo en `assets/` y reproducirlo por el pipeline existente.
-- Eliminar pyttsx3, pywin32 y comtypes de `pyproject.toml` y sus licencias.
-- Se habilita en Linux automáticamente (cierra LINUX-TTS-001).
-- **Coste de identidad:** se pierde la voz "nativa" del SO (SAPI5). Decisión estética tuya.
+**Estado: IMPLEMENTADA / CERRADA en AUDIO-QOL-001.** La grabación oficial `assets/welcome_voice/sample-toroidamp.ogg` se reproduce con las dependencias de audio existentes. pyttsx3, pywin32 y comtypes y sus textos de licencia se retiraron. LINUX-TTS-001 queda históricamente supersedido; no hay pasos pendientes de P-C.
+
+**Tradeoff aceptado:** se usa una grabación fija en lugar de la voz nativa del sistema (SAPI5).
 
 ---
 
@@ -172,7 +172,7 @@ P-A  libxmp vendorizada       (corte pequeño, cierra el riesgo real)
  ↓
 P-B  DECISIÓN de contrato     (solo documento; implementación aparte)
  ↓
-P-C  voz pregrabada           (cuando apetezca)
+P-C  voz pregrabada           COMPLETADA (AUDIO-QOL-001)
 ```
 
 ## 5. Correcciones a afirmaciones previas

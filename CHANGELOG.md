@@ -17,6 +17,7 @@ Progress will resume when morale improves.
 ## [Unreleased]
 
 ### Added
+- **Recorded startup welcome (AUDIO-QOL-001)**: replaced the fixed startup TTS synthesis with the bundled OGG recording. Playback remains asynchronous, does not autoplay music, and degrades quietly if the recording cannot be decoded or played; removed the now-unused TTS runtime dependencies.
 - **Shuffle-aware initial playback (QoL-001, commit `65f94a1`)**: with shuffle enabled, initial Play and Next/Previous from an unset position start from the first item in the active shuffle order. Explicit track selection, Stop/Play-again, and stopped session restoration are unchanged. 16 focused automated tests and nine human checks passed.
 - **Playlist search toolbar button (QoL-002)**: a compact magnifier button immediately before M3U toggles the existing quick search bar. Clicking again clears the filter, hides the field, and restores list focus; Ctrl+F and Escape behavior are unchanged. 25 focused UX-005 tests (9 in the UX-005C class) and manual validation passed.
 

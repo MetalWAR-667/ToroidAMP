@@ -43,7 +43,7 @@ distributed product.
 
 | Component | Version | Purpose | License | Full text |
 |---|---|---|---|---|
-| soundfile | 0.14.0 | Python decoder wrapper (conventional formats and the startup voice-line WAV) | BSD 3-Clause | [`licenses/soundfile-python.txt`](licenses/soundfile-python.txt) |
+| soundfile | 0.14.0 | Python decoder wrapper (conventional formats and the startup voice-line OGG) | BSD 3-Clause | [`licenses/soundfile-python.txt`](licenses/soundfile-python.txt) |
 | libsndfile | bundled by soundfile | The actual native decode engine | LGPL v2.1 (dynamically linked) | [`licenses/libsndfile-LGPL-2.1.txt`](licenses/libsndfile-LGPL-2.1.txt) |
 | sounddevice | 0.5.6 | Python audio-output wrapper (music playback and the startup voice-line) | MIT | [`licenses/sounddevice-python.txt`](licenses/sounddevice-python.txt) |
 | PortAudio | bundled by sounddevice | The actual native audio output engine | MIT-style (permissive) | [`licenses/PortAudio.txt`](licenses/PortAudio.txt) |
@@ -54,13 +54,6 @@ distributed product.
 |---|---|---|---|---|
 | libxmp | 4.6.3 | Native tracker module decode engine, dynamically loaded via ctypes (RC-069-002B) | Permissive (0BSD/BSD-3-Clause/ISC/MIT/Public-Domain family) — full library was LGPL-influenced before 4.6.1, confirmed clean of that as of the bundled 4.6.3 | [`licenses/libxmp.txt`](licenses/libxmp.txt) |
 
-## Voice (Windows SAPI5)
-
-| Component | Version | Purpose | License | Full text |
-|---|---|---|---|---|
-| pyttsx3 | 2.99 | Startup voice-identity line | MPL-2.0 | [`licenses/pyttsx3.txt`](licenses/pyttsx3.txt) |
-| pywin32 | 312 | Windows COM/SAPI5 bindings pyttsx3 depends on | PSF-derived / permissive | [`licenses/pywin32.txt`](licenses/pywin32.txt) |
-| comtypes | 1.4.16 | COM interop pyttsx3 depends on | MIT | [`licenses/comtypes.txt`](licenses/comtypes.txt) |
 
 ## Bundled Assets
 

@@ -3,18 +3,16 @@ tests/test_ubuntu_wayland_001.py — Ubuntu / Wayland Integration & Lifecycle
 Stabilization
 
 Focused regression tests for:
-  1-2. TTS playback: pygame.mixer is always explicitly (re)configured with
-       VoiceService's own known parameters, not conditionally skipped when
-       some unrelated earlier pygame.init() call already initialized it
-       with unknown parameters; a genuine "no channel available" case logs
-       a warning instead of a misleading success message. Windows SAPI5
-       path (the engine/text-to-WAV half) is untouched.
-  3-4. Frameless window drag: QWindow.startSystemMove() is invoked when
+  1-5. Recorded welcome playback: the bundled OGG decodes and plays through
+       sounddevice using the shared output-device selection policy, reports
+       invalid-media failures without false success, leaves no temporary
+       synthesis files, and releases state across repeated plays.
+  6-7. Frameless window drag: QWindow.startSystemMove() is invoked when
        the Qt platform is Wayland; the existing manual move()-based drag
        (with MINI edge-snapping) is preserved unchanged everywhere else.
-  5. Application identity: QApplication.setDesktopFileName() is set (a
+  8. Application identity: QApplication.setDesktopFileName() is set (a
      portable, Qt-native mechanism -- not a compositor-specific hack).
-  6-7. OpenGL shutdown lifecycle: WindowManager.shutdown() explicitly
+  9-11. OpenGL shutdown lifecycle: WindowManager.shutdown() explicitly
        releases both GLVisualizerCanvas instances' GPU resources while
        their context is still current, and cleanupGL() stays idempotent
        (no double-free) whether called once or twice.
@@ -66,99 +64,47 @@ def _make_window_manager(session_manager=None):
     return WindowManager(player=player, handoff=handoff, playlist=playlist, session_manager=session_manager)
 
 
-class TestTtsPlaybackBackend(unittest.TestCase):
-    """RELEASE-BLOCKERS-001: voice playback no longer depends on
-    pygame.mixer/SDL -- that backend's Linux device lifecycle proved
-    unreliable across repeated launches even after explicit mixer
-    reconfigure/quit (UBUNTU-WAYLAND-002). Playback now decodes the
-    synthesized WAV via `soundfile` and plays it through `sounddevice`,
-    sharing the exact device-selection policy already validated for
-    reliable Ubuntu/PipeWire music playback."""
+class TestRecordedWelcomeBackend(unittest.TestCase):
+    """A decoded bundled recording plays through the existing output backend."""
 
-    def _make_mock_engine(self):
-        engine = MagicMock()
-        engine.getProperty.return_value = []
-        return engine
-
-    def _fake_wav_data(self, frames=4410, sr=44100):
-        return np.zeros((frames, 2), dtype="float32"), sr
-
-    def test_01_playback_uses_sounddevice_with_validated_device_policy(self):
+    def test_01_playback_uses_sounddevice_and_shared_device_policy(self):
         vs = VoiceService()
-        mock_engine = self._make_mock_engine()
-        data, sr = self._fake_wav_data()
-
-        with patch("toroidamp.audio.voice.pyttsx3.init", return_value=mock_engine):
-            with patch("toroidamp.audio.voice.os.path.getsize", return_value=100):
-                with patch("toroidamp.audio.voice.sf.read", return_value=(data, sr)):
-                    with patch("toroidamp.audio.voice.select_output_device", return_value=7) as mock_select:
-                        with patch("toroidamp.audio.voice.sd.play") as mock_play:
-                            with patch("toroidamp.audio.voice.sd.wait") as mock_wait:
-                                vs._synthesize_and_play("test phrase")
-
+        data = np.zeros((128, 2), dtype="float32")
+        with patch("toroidamp.audio.voice.sf.read", return_value=(data, 22050)):
+            with patch("toroidamp.audio.voice.select_output_device", return_value=7) as mock_select:
+                with patch("toroidamp.audio.voice.sd.play") as mock_play:
+                    with patch("toroidamp.audio.voice.sd.wait") as mock_wait:
+                        vs._play_welcome_recording()
         mock_select.assert_called_once()
         mock_play.assert_called_once()
         self.assertEqual(mock_play.call_args.kwargs.get("device"), 7)
         mock_wait.assert_called_once()
 
-    def test_02_playback_failure_logs_diagnostic_not_false_success(self):
+    def test_02_playback_failure_is_logged_without_false_success(self):
         vs = VoiceService()
-        mock_engine = self._make_mock_engine()
-        data, sr = self._fake_wav_data()
-
-        with patch("toroidamp.audio.voice.pyttsx3.init", return_value=mock_engine):
-            with patch("toroidamp.audio.voice.os.path.getsize", return_value=100):
-                with patch("toroidamp.audio.voice.sf.read", return_value=(data, sr)):
-                    with patch("toroidamp.audio.voice.select_output_device", return_value=None):
-                        with patch("toroidamp.audio.voice.sd.play", side_effect=RuntimeError("no output device")):
-                            with patch("toroidamp.audio.voice.logger") as mock_logger:
-                                vs._synthesize_and_play("test phrase")
-
+        with patch("toroidamp.audio.voice.sf.read", side_effect=RuntimeError("invalid OGG")):
+            with patch("toroidamp.audio.voice.logger") as mock_logger:
+                vs._play_welcome_recording()
         warning_calls = [str(c) for c in mock_logger.warning.call_args_list]
-        self.assertTrue(
-            any("failed gracefully" in c for c in warning_calls),
-            f"expected a playback-failure diagnostic, got: {warning_calls}",
-        )
+        self.assertTrue(any("could not be played" in c for c in warning_calls))
         info_calls = [str(c) for c in mock_logger.info.call_args_list]
-        self.assertFalse(
-            any("completed" in c for c in info_calls),
-            "must not log the success message when playback raised",
-        )
+        self.assertFalse(any("completed" in c for c in info_calls))
 
-    def test_03_temp_wav_removed_after_playback(self):
-        vs = VoiceService()
-        mock_engine = self._make_mock_engine()
-        data, sr = self._fake_wav_data()
-        captured_path = {}
-        mock_engine.save_to_file.side_effect = lambda text, path: captured_path.setdefault("path", path)
+    def test_03_no_tts_or_temp_files_remain(self):
+        src = (REPO_ROOT / "src" / "toroidamp" / "audio" / "voice.py").read_text(encoding="utf-8")
+        self.assertNotIn("pyttsx3", src)
+        self.assertNotIn("NamedTemporaryFile", src)
 
-        with patch("toroidamp.audio.voice.pyttsx3.init", return_value=mock_engine):
-            with patch("toroidamp.audio.voice.os.path.getsize", return_value=100):
-                with patch("toroidamp.audio.voice.sf.read", return_value=(data, sr)):
-                    with patch("toroidamp.audio.voice.sd.play"):
-                        with patch("toroidamp.audio.voice.sd.wait"):
-                            vs._synthesize_and_play("test phrase")
-
-        self.assertIn("path", captured_path)
-        self.assertFalse(os.path.exists(captured_path["path"]), "temp WAV must be removed after playback")
-
-    def test_04_repeated_lifecycle_no_stale_state(self):
-        # Five consecutive synthesize+play cycles must each succeed
-        # independently -- no shared, leaking state between VoiceService
-        # instances (mirrors the "5 consecutive clean launches" manual
-        # release gate).
-        data, sr = self._fake_wav_data()
-        for i in range(5):
-            vs = VoiceService()
-            mock_engine = self._make_mock_engine()
-            with patch("toroidamp.audio.voice.pyttsx3.init", return_value=mock_engine):
-                with patch("toroidamp.audio.voice.os.path.getsize", return_value=100):
-                    with patch("toroidamp.audio.voice.sf.read", return_value=(data, sr)):
-                        with patch("toroidamp.audio.voice.sd.play") as mock_play:
-                            with patch("toroidamp.audio.voice.sd.wait"):
-                                vs._synthesize_and_play(f"cycle {i}")
-            mock_play.assert_called_once()
-            self.assertFalse(vs.is_speaking)
+    def test_04_repeated_recorded_playback_has_no_stale_state(self):
+        data = np.zeros((128, 2), dtype="float32")
+        with patch("toroidamp.audio.voice.sf.read", return_value=(data, 22050)):
+            with patch("toroidamp.audio.voice.sd.play") as mock_play:
+                with patch("toroidamp.audio.voice.sd.wait"):
+                    for _ in range(5):
+                        vs = VoiceService()
+                        vs._play_welcome_recording()
+                        self.assertFalse(vs.is_speaking)
+        self.assertEqual(mock_play.call_count, 5)
 
     def test_05_no_pygame_mixer_import(self):
         src = (REPO_ROOT / "src" / "toroidamp" / "audio" / "voice.py").read_text(encoding="utf-8")

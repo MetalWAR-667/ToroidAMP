@@ -5,7 +5,7 @@ Validates:
 2. Authoritative X = EXIT semantics (process shutdown, audio release).
 3. Startup empty-state contract (no loaded track, PlayerEngine in STOPPED state).
 4. Restored playlist sanitization (dead files discarded, next/prev traverse valid only).
-5. VoiceService failure isolation (TTS failure does not prevent startup).
+5. VoiceService failure isolation (welcome playback failure does not prevent startup).
 6. Backward compatibility of session deserialization.
 """
 
@@ -182,27 +182,16 @@ def test_lifecycle_separation_mini_minimize_close():
 
 
 def test_voice_service_isolation():
-    """Validates that VoiceService functions or fails gracefully without blocking or throwing."""
+    """Voice playback starts asynchronously and its worker can be joined cleanly."""
     vs = VoiceService()
-    # Test with custom dummy line
-    vs.speak_startup_phrase_async("ToroidAMP test phrase")
-    # Should not block
-    assert isinstance(vs.is_speaking, bool)
-    # This spins up a REAL (unmocked) TTS engine on a daemon thread -- on
-    # Windows that means a real SAPI5/comtypes COM object. Leaving that
-    # thread to finish on its own, unjoined, after this test function
-    # returns lets its COM object's lifetime spill into whatever test runs
-    # next in this same pytest process; comtypes' own event/__del__ handling
-    # is not safe against being garbage-collected while unrelated code runs
-    # concurrently on another thread, which produced a real, reproducible
-    # native access violation when a later, unrelated test happened to run
-    # at the same moment this thread's engine was being torn down. Joining
-    # here (with a generous timeout so a genuinely hung engine still fails
-    # the test loudly rather than hanging the suite) keeps this real
-    # background thread's entire lifecycle contained within this test.
-    if vs._thread is not None:
-        vs._thread.join(timeout=15)
+    from unittest.mock import patch
+    with patch.object(vs, "_play_welcome_recording") as play_recording:
+        vs.speak_startup_phrase_async("ToroidAMP test phrase")
+        assert isinstance(vs.is_speaking, bool)
+        assert vs._thread is not None
+        vs._thread.join(timeout=2)
         assert not vs._thread.is_alive(), "VoiceService thread did not complete in time"
+        play_recording.assert_called_once_with()
 
 
 if __name__ == "__main__":

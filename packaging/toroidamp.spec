@@ -28,9 +28,6 @@ what PyInstaller cannot reliably infer on its own:
     needs real dist-info present in the frozen bundle, or the app's
     existing 3-tier version fallback silently lands on its "0.0.0-dev"
     sentinel — see src/toroidamp/_version.py);
-  - pyttsx3's platform-specific TTS driver module, which it imports
-    dynamically (`__import__`) rather than statically, invisible to
-    PyInstaller's normal import-graph analysis;
   - pygame's own bundled native DLLs (including libxmp.dll, which
     TrackerDecoder loads dynamically via `ctypes.CDLL` — also invisible to
     static import analysis, per RC-069-002B's explicit recommendation).
@@ -57,6 +54,13 @@ block_cipher = None
 # hand-listing every asset path here a second time) means this spec cannot
 # silently drift out of sync with pyproject.toml's package-data set.
 datas = collect_data_files("toroidamp")
+
+# The official recording is maintained at the repository root, outside the
+# Python package. Place it beside package assets in the frozen ONEDIR so the
+# normal package-resource resolver finds it through importlib.resources.
+WELCOME_RECORDING = os.path.join(REPO_ROOT, "assets", "welcome_voice", "sample-toroidamp.ogg")
+if os.path.isfile(WELCOME_RECORDING):
+    datas.append((WELCOME_RECORDING, "toroidamp/assets/welcome_voice"))
 
 # --- Release legal/user documentation (RC-069-003B) -------------------------
 # A public ONEDIR distribution should carry its own license, third-party
@@ -91,13 +95,7 @@ for _src_name, _dest_dir in _RELEASE_DOCS:
 # RC-069-002/002B both flagged and left for this cut to actually apply.
 datas += copy_metadata("toroidamp")
 
-# --- pyttsx3's Windows SAPI5 driver -----------------------------------------
-# pyttsx3 selects its platform backend via a dynamic `__import__()` inside
-# its own engine factory, not a static `import` statement — invisible to
-# PyInstaller's import-graph analysis. Confirmed dependency, not a
-# preemptive guess (RC-069-002 declared pyttsx3/pywin32/comtypes as real,
-# used dependencies).
-hiddenimports = ["pyttsx3.drivers", "pyttsx3.drivers.sapi5"]
+hiddenimports = []
 
 # --- pygame's own bundled native DLLs (incl. libxmp.dll) --------------------
 # TrackerDecoder loads libxmp.dll via ctypes.CDLL(path) at runtime — a

@@ -39,7 +39,7 @@ DEMOSCENE SOUL.
 #### Linux native packages
 
 `pip install` pulls in every Python dependency (PySide6, sounddevice,
-soundfile, pyttsx3, etc.) including their bundled native libraries, but Qt's
+soundfile, pygame-ce, etc.) including their bundled native libraries, but Qt's
 `xcb` platform plugin itself links against a system library that PySide6's
 wheel does not bundle:
 

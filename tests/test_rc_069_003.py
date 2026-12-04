@@ -58,8 +58,9 @@ class TestRC069003PackagingContracts(unittest.TestCase):
         self.assertIn("collect_dynamic_libs", self.spec_text)
         self.assertIn('collect_dynamic_libs("pygame")', self.spec_text)
 
-    def test_04b_pyttsx3_hidden_import_configured(self):
-        self.assertIn("pyttsx3.drivers.sapi5", self.spec_text)
+    def test_04b_welcome_recording_collected_for_frozen_build(self):
+        self.assertIn('"assets", "welcome_voice", "sample-toroidamp.ogg"', self.spec_text)
+        self.assertIn('"toroidamp/assets/welcome_voice"', self.spec_text)
 
     # -- 5: writable paths outside any resource tree ------------------------------
 

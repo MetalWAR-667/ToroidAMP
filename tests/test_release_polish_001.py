@@ -89,27 +89,16 @@ class TestUserWritablePathsIsolation(unittest.TestCase):
         self.assertFalse(str(shaders_dir.resolve()).startswith(repo_str))
 
 
-class TestPlatformVoicePolicies(unittest.TestCase):
-    """Tests Linux startup TTS deferral and Windows preservation."""
+class TestRecordedWelcomePolicy(unittest.TestCase):
+    """Recorded welcome policy no longer branches on operating system."""
 
-    def test_07_linux_startup_voice_deferred(self):
+    def test_07_recorded_welcome_starts_on_all_platforms(self):
         vs = VoiceService()
-        with patch("toroidamp.audio.voice.sys.platform", "linux"):
-            with patch("toroidamp.audio.voice.logger") as mock_logger:
-                vs.speak_startup_phrase_async()
-                self.assertIsNone(vs._thread)
-                info_calls = [str(c) for c in mock_logger.info.call_args_list]
-                self.assertTrue(any("Startup voice disabled on Linux" in c for c in info_calls))
-
-    def test_08_windows_startup_voice_enabled(self):
-        vs = VoiceService()
-        with patch("toroidamp.audio.voice.sys.platform", "win32"):
-            with patch.object(vs, "_synthesize_and_play") as mock_play:
-                vs.speak_startup_phrase_async("Windows Test")
-                self.assertIsNotNone(vs._thread)
-                if vs._thread is not None:
-                    vs._thread.join(timeout=2.0)
-                mock_play.assert_called_once_with("Windows Test")
+        with patch.object(vs, "_play_welcome_recording") as mock_play:
+            vs.speak_startup_phrase_async()
+            self.assertIsNotNone(vs._thread)
+            vs._thread.join(timeout=2.0)
+            mock_play.assert_called_once_with()
 
 
 if __name__ == "__main__":

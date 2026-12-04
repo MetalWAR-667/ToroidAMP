@@ -29,7 +29,7 @@ ToroidAMP strictly distinguishes between three lifecycle operations:
 * On normal startup, ToroidAMP **never autoplays** and **never loads a song automatically**.
 * `PlayerEngine` initializes in the `STOPPED` state with `current_track = None`.
 * Restored playlists are sanitized to contain only existing files on disk.
-* ToroidAMP speaks its demoscene identity line (`"ToroidAMP... It really warps the toroid's ass!"`) asynchronously via `VoiceService` without interfering with player state or visualizer analysis.
+* ToroidAMP optionally plays its bundled recorded demoscene welcome asynchronously via `VoiceService`; missing or unplayable media must not prevent startup. Welcome playback uses `sounddevice` independently of `PlayerEngine` and does not change player state or trigger musical autoplay.
 
 ---
 

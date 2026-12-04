@@ -12,10 +12,8 @@ Focused regression tests for:
   7-9. Vectorized fade-envelope computation is equivalent to the original
        per-sample loop for FADING_IN, FADING_OUT, and a fade completing
        mid-chunk.
-  10-11. VoiceService/pyttsx3 engine lifecycle: the synthesis engine is
-       kept alive (not explicitly deleted) for the ownership reasons
-       documented in voice.py -- the fix for the Linux eSpeak
-       ReferenceError/dangling-ctypes-callback lifecycle bug.
+  10-11. Recorded VoiceService lifecycle: no TTS engine is imported, and
+       close stops the welcome convenience stream and joins its worker.
 """
 
 import unittest
@@ -203,56 +201,28 @@ class TestFadeEnvelopeVectorizedEquivalence(unittest.TestCase):
         self.assertEqual(env, ref_env)
 
 
-class TestVoiceServiceEngineLifecycle(unittest.TestCase):
-    """
-    Linux TTS fix: pyttsx3's eSpeak driver registers its synthesis-progress
-    ctypes callback against a weak reference to the engine. The engine must
-    stay strongly referenced for its natural lifetime instead of being
-    explicitly `del`eted right after runAndWait() -- doing so raced a
-    trailing native callback against garbage collection, surfacing as
-    `ReferenceError: weakly-referenced object no longer exists` on Linux.
-    Fully mocked (no real pyttsx3/espeak dependency, no audio hardware).
-    """
+class TestVoiceServiceLifecycle(unittest.TestCase):
+    """The welcome remains a separate sounddevice stream from PlayerEngine."""
 
-    def _make_mock_engine(self):
-        engine = MagicMock()
-        engine.getProperty.return_value = []  # no voices to search through
-        return engine
-
-    def test_10_engine_is_retained_after_synthesis_not_deleted(self):
-        vs = VoiceService()
-        mock_engine = self._make_mock_engine()
-
-        with patch("toroidamp.audio.voice.pyttsx3.init", return_value=mock_engine):
-            with patch("toroidamp.audio.voice.os.path.getsize", return_value=0):
-                # getsize=0 skips the playback branch entirely -- this test
-                # only cares whether the engine reference survives
-                # synthesis, not whether real audio hardware is available
-                # to play the (mocked, nonexistent) WAV.
-                vs._synthesize_and_play("test phrase")
-
-        self.assertIs(
-            vs._current_engine, mock_engine,
-            "the synthesis engine must remain referenced after synthesis, not be explicitly deleted",
-        )
-        mock_engine.runAndWait.assert_called_once()
-
-    def test_11_no_explicit_del_of_the_engine_in_source(self):
-        # Structural regression guard: an explicit `del engine` statement
-        # immediately after runAndWait() is exactly the bug that was
-        # fixed -- assert no such *statement* remains (matched against
-        # actual code lines, not the explanatory comment referencing the
-        # old bug by name), so a future edit can't silently reintroduce it.
-        import re
+    def test_10_tts_engine_is_not_imported_by_voice_service(self):
         from pathlib import Path
-        src = Path(__file__).resolve().parent.parent.joinpath(
-            "src", "toroidamp", "audio", "voice.py"
-        ).read_text(encoding="utf-8")
-        code_lines = [line for line in src.splitlines() if not line.strip().startswith("#")]
-        self.assertFalse(
-            any(re.match(r"\s*del\s+engine\b", line) for line in code_lines),
-            "found a live 'del engine' statement -- this reintroduces the Linux TTS lifecycle bug",
-        )
+        source = Path(__file__).resolve().parents[1] / "src/toroidamp/audio/voice.py"
+        self.assertNotIn("pyttsx3", source.read_text(encoding="utf-8"))
+
+    def test_11_close_waits_for_welcome_worker(self):
+        import numpy as np
+        from threading import Event
+        vs = VoiceService()
+        entered_wait = Event()
+        with patch("toroidamp.audio.voice.sf.read", return_value=(np.zeros((4, 2), dtype=np.float32), 22050)), \
+             patch("toroidamp.audio.voice.sd.play"), \
+             patch("toroidamp.audio.voice.sd.wait", side_effect=lambda: entered_wait.set()), \
+             patch("toroidamp.audio.voice.sd.stop"):
+            vs.speak_startup_phrase_async()
+            vs._thread.join(timeout=2)
+            self.assertTrue(entered_wait.is_set())
+            vs.close()
+        self.assertFalse(vs._thread.is_alive())
 
 
 if __name__ == "__main__":
