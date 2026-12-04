@@ -1763,6 +1763,16 @@ class RetinaMeltWindow(QWidget):
 
 
     def closeEvent(self, event):
+        # A native close (Alt+F4 / the window close button) while RETINA is
+        # active is an exit request, not destruction of this reusable window.
+        # WindowManager owns the transition back to the chassis. During the
+        # authoritative application shutdown the window is hidden first, so
+        # allow that explicit close to proceed without re-entering the RETINA
+        # exit route.
+        if self.isVisible():
+            event.ignore()
+            self.exit_requested.emit()
+            return
         super().closeEvent(event)
 
     def hideEvent(self, event):
