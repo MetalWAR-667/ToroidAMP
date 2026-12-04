@@ -8,13 +8,14 @@ from enum import Enum, auto
 import math
 import os
 import threading
-from typing import Optional
+from typing import Iterable, Optional
 import numpy as np
 import sounddevice as sd
 
 from .decoders import AudioDecoder, ConventionalDecoder, TrackerDecoder
 from .output_devices import enumerate_output_devices, resolve_output_route
 from .replaygain import estimate_track_gain, apply_safety_limiter
+from .equalizer import BAND_FREQUENCIES_HZ, EqualizerProcessor, EqualizerSettings
 from ..analysis.audio_frame import AnalysisHandoff
 
 import logging
@@ -86,6 +87,11 @@ class PlayerEngine:
         self._volume: float = 0.8
         self._current_filepath: str = ""
         self._sample_rate: int = 44100
+        self._equalizer = EqualizerProcessor(self._sample_rate)
+        self._equalizer_reset_pending = False
+        self._equalizer_failed = False
+        self._equalizer_error_pending = False
+        self._equalizer_error_type = ""
 
         # Micro-fade transition flags (DSP-001A)
         self._pause_requested: bool = False
@@ -133,6 +139,49 @@ class PlayerEngine:
     @property
     def output_route_error(self) -> str | None:
         return self._output_route_error
+
+    @property
+    def equalizer_settings(self) -> EqualizerSettings:
+        """Latest requested EQ settings; DSP changes smooth in on playback."""
+        return self._equalizer.settings
+
+    @property
+    def equalizer_sample_rate(self) -> int:
+        return self._equalizer.sample_rate
+
+    def set_equalizer_settings(
+        self,
+        *,
+        band_gains_db: Iterable[float] | None = None,
+        preamp_db: float | None = None,
+        bypass: bool | None = None,
+    ) -> EqualizerSettings:
+        """Publish EQ settings from the single application/control thread.
+
+        Coefficients are prepared here, outside the audio callback. The
+        processor publishes an immutable snapshot consumed by its callback
+        owner without acquiring a control-thread lock.
+        """
+        return self._equalizer.set_settings(
+            band_gains_db=band_gains_db,
+            preamp_db=preamp_db,
+            bypass=bypass,
+        )
+
+    def reset_equalizer(self) -> EqualizerSettings:
+        """Restore neutral Flat/bypass defaults without changing playback."""
+        return self.set_equalizer_settings(
+            band_gains_db=(0.0,) * len(BAND_FREQUENCIES_HZ),
+            preamp_db=0.0,
+            bypass=True,
+        )
+
+    def consume_equalizer_error(self) -> str | None:
+        """Consume a one-shot EQ processing error reported from the UI thread."""
+        if not self._equalizer_error_pending:
+            return None
+        self._equalizer_error_pending = False
+        return self._equalizer_error_type or "UnknownError"
 
     @property
     def has_active_output_stream(self) -> bool:
@@ -297,6 +346,15 @@ class PlayerEngine:
                 decoder.load(filepath)
                 self._active_decoder = decoder
                 self._sample_rate = decoder.get_sample_rate()
+                settings = self._equalizer.settings
+                self._equalizer = EqualizerProcessor(self._sample_rate)
+                self._equalizer.set_settings(
+                    band_gains_db=settings.band_gains_db,
+                    preamp_db=settings.preamp_db,
+                    bypass=settings.bypass,
+                )
+                self._equalizer_reset_pending = False
+                self._equalizer_failed = False
                 self._position_seconds = 0.0
                 if self._normalization_enabled:
                     self._current_track_gain = estimate_track_gain(filepath)
@@ -319,53 +377,63 @@ class PlayerEngine:
         if not os.path.exists(filepath):
             raise FileNotFoundError(f"File not found: {filepath}")
 
+        use_normal_load = False
+        crossfade_load_failed = False
         with self._lock:
             xf_dur = duration_seconds if duration_seconds is not None else self._crossfade_duration
             if self._state != PlaybackState.PLAYING or self._active_decoder is None or xf_dur <= 0.0:
-                self.load(filepath)
-                self.play()
-                return True
+                use_normal_load = True
+            else:
+                new_decoder = None
+                try:
+                    new_decoder = self._create_decoder_for_file(filepath)
+                    new_decoder.load(filepath)
+                    new_sr = new_decoder.get_sample_rate()
 
-            try:
-                new_decoder = self._create_decoder_for_file(filepath)
-                new_decoder.load(filepath)
-                new_sr = new_decoder.get_sample_rate()
+                    # Preserve the existing normal-load fallback at differing
+                    # sample rates, but perform it after releasing _lock.
+                    if new_sr != self._sample_rate:
+                        new_decoder.close()
+                        use_normal_load = True
+                    else:
+                        # Clamp crossfade duration if next track is very short
+                        dur = new_decoder.get_duration()
+                        if dur > 0.0 and xf_dur > dur * 0.75:
+                            xf_dur = max(0.2, dur * 0.5)
 
-                # If sample rates differ, fallback to normal load to avoid pitch mismatch
-                if new_sr != self._sample_rate:
-                    self.load(filepath)
-                    self.play()
-                    return True
+                        self._close_outgoing_decoder()
+                        self._outgoing_decoder = self._active_decoder
+                        self._outgoing_track_gain = self._current_track_gain
 
-                # Clamp crossfade duration if next track is very short
-                dur = new_decoder.get_duration()
-                if dur > 0.0 and xf_dur > dur * 0.75:
-                    xf_dur = max(0.2, dur * 0.5)
+                        self._active_decoder = new_decoder
+                        self._current_filepath = filepath
+                        self._position_seconds = 0.0
+                        self._generation += 1
 
-                self._close_outgoing_decoder()
-                self._outgoing_decoder = self._active_decoder
-                self._outgoing_track_gain = self._current_track_gain
+                        if self._normalization_enabled:
+                            self._current_track_gain = estimate_track_gain(filepath)
+                        else:
+                            self._current_track_gain = 1.0
 
-                self._active_decoder = new_decoder
-                self._current_filepath = filepath
-                self._position_seconds = 0.0
-                self._generation += 1
+                        self._crossfade_total_frames = max(1, int(xf_dur * self._sample_rate))
+                        self._crossfade_remaining_frames = self._crossfade_total_frames
 
-                if self._normalization_enabled:
-                    self._current_track_gain = estimate_track_gain(filepath)
-                else:
-                    self._current_track_gain = 1.0
+                        logger.info(f"Crossfade initiated ({xf_dur:.2f}s) to: {filepath}")
+                        return True
+                except Exception as e:
+                    if new_decoder is not None:
+                        try:
+                            new_decoder.close()
+                        except Exception:
+                            pass
+                    logger.warning(f"Crossfade load failed for '{filepath}': {e}. Falling back to standard load.")
+                    use_normal_load = True
+                    crossfade_load_failed = True
 
-                self._crossfade_total_frames = max(1, int(xf_dur * self._sample_rate))
-                self._crossfade_remaining_frames = self._crossfade_total_frames
-
-                logger.info(f"Crossfade initiated ({xf_dur:.2f}s) to: {filepath}")
-                return True
-            except Exception as e:
-                logger.warning(f"Crossfade load failed for '{filepath}': {e}. Falling back to standard load.")
-                self.load(filepath)
-                self.play()
-                return False
+        if use_normal_load:
+            self.load(filepath)
+            self.play()
+            return not crossfade_load_failed
 
     def play(self) -> None:
         # A fade Stop completes on the callback. Finalize on the caller thread
@@ -539,6 +607,9 @@ class PlayerEngine:
                 self._stream_release_failed = False
                 self._output_route_error = None
                 self._active_output_device_identity = None
+                self._equalizer.reset_state()
+                self._equalizer_reset_pending = False
+                self._equalizer_failed = False
                 if self._active_decoder and not self._decoder_failed:
                     try:
                         self._active_decoder.seek(0.0)
@@ -562,6 +633,7 @@ class PlayerEngine:
             try:
                 self._active_decoder.seek(target_seconds)
                 self._position_seconds = target_seconds
+                self._equalizer_reset_pending = True
                 return True
             except Exception as e:
                 self._decoder_failed = True
@@ -580,6 +652,12 @@ class PlayerEngine:
         except RuntimeError as exc:
             logger.error("PlayerEngine cannot safely close decoders while output is active: %s", exc)
             return
+        equalizer_error = self.consume_equalizer_error()
+        if equalizer_error:
+            logger.warning(
+                "Equalizer processing failed (%s); playback used the unprocessed signal until shutdown",
+                equalizer_error,
+            )
         with self._lock:
             self._close_outgoing_decoder()
             if self._conventional_decoder:
@@ -615,6 +693,7 @@ class PlayerEngine:
                 self._close_outgoing_decoder()
                 self._active_decoder.seek(pending_seek)
                 seek_just_performed = True
+                self._equalizer_reset_pending = True
 
             # 2. Read frames from active decoder
             chunk_in = self._active_decoder.read_frames(frames)
@@ -680,14 +759,33 @@ class PlayerEngine:
             self._eof_pending = True
             return
 
-        # 5. Apply micro-fade in across seek boundary to eliminate click
+        # 5. DSP-002B: process the normalized active signal after crossfade
+        # mixing, before transport/playback fades and the analysis handoff.
+        # Processor state is callback-owned while a stream is active.
+        if not self._equalizer_failed:
+            pre_equalizer_pcm = playback_pcm
+            try:
+                if self._equalizer_reset_pending:
+                    self._equalizer.reset_state()
+                    self._equalizer_reset_pending = False
+                playback_pcm = self._equalizer.process(pre_equalizer_pcm)
+            except Exception as exc:
+                # Fail open for this block and latch EQ off until a safe
+                # lifecycle reset. Do not format/log exceptions on PortAudio's
+                # callback thread; WindowManager reports the one-shot type.
+                playback_pcm = pre_equalizer_pcm
+                self._equalizer_failed = True
+                self._equalizer_error_type = type(exc).__name__
+                self._equalizer_error_pending = True
+
+        # 6. Apply micro-fade in across seek boundary to eliminate click
         if seek_just_performed:
             seek_ramp_len = min(num_read, int(self.MICRO_FADE_DURATION_SECONDS * self._sample_rate))
             if seek_ramp_len > 0:
                 seek_ramp = np.linspace(0.0, 1.0, seek_ramp_len, dtype=np.float32)[:, None]
                 playback_pcm[:seek_ramp_len] *= seek_ramp
 
-        # 6. Envelope calculation (Standard 200ms or Micro-Fade 25ms)
+        # 7. Envelope calculation (Standard 200ms or Micro-Fade 25ms)
         envelope_curve = np.empty((frames, 1), dtype=np.float32)
 
         fade_dur = self.MICRO_FADE_DURATION_SECONDS if (self._pause_requested or not self._fade_enabled) else self.FADE_DURATION_SECONDS
@@ -732,14 +830,15 @@ class PlayerEngine:
         # Apply envelope to playback PCM
         enveloped_pcm = playback_pcm * envelope_curve
 
-        # 7. Analysis handoff: receives post-mix, post-envelope, leveled signal PRE-USER-VOLUME
+        # 8. Analysis handoff: receives post-mix, post-EQ, post-envelope,
+        # leveled signal PRE-USER-VOLUME.
         # Visualizers see actual musical playback dynamics independent of master volume knob
         analysis_pcm = np.zeros_like(outdata)
         if num_read > 0 or self._outgoing_decoder is not None:
             analysis_pcm[:] = enveloped_pcm[:frames]
         self.handoff.push_audio(analysis_pcm)
 
-        # 8. Apply master user volume (self._volume is normalized [0.0, 1.0],
+        # 9. Apply master user volume (self._volume is normalized [0.0, 1.0],
         # so it can only reduce magnitude, never introduce new overs -- the
         # limiter must run on this, the actual final output signal, not on
         # the pre-volume one. Limiting pre-volume was a real bug: source
@@ -750,7 +849,7 @@ class PlayerEngine:
         # already being scaled down by volume was never going to clip.
         volume_pcm = enveloped_pcm * self._volume
 
-        # 9. Soft safety limiter to prevent overs (> 1.0) in the actual
+        # 10. Soft safety limiter to prevent overs (> 1.0) in the actual
         # output -- still catches a genuine over from RMS/ReplayGain
         # leveling gain (applied earlier, in `playback_pcm`) combined with
         # a high volume setting; just no longer fires needlessly at low

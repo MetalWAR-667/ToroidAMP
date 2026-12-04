@@ -1004,6 +1004,12 @@ class WindowManager(QWidget):
     def _tick(self):
         self.player_engine.finalize_deferred_stop()
         self._update_preferences_output_status()
+        equalizer_error = self.player_engine.consume_equalizer_error()
+        if equalizer_error:
+            logger.warning(
+                "Equalizer processing failed (%s); using the unprocessed signal until playback is safely reset",
+                equalizer_error,
+            )
         # 0. Check and Handle Decoder Failure from Audio Thread
         has_error, failed_path, error_msg = self.player_engine.check_and_clear_error()
         if has_error:

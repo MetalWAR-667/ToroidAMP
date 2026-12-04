@@ -100,6 +100,14 @@ class _FilterBank:
         self.z1 = [state.copy() for state in source.z1]
         self.z2 = [state.copy() for state in source.z2]
 
+    def reset_state(self) -> None:
+        """Clear the fixed stereo delay state without rebuilding coefficients."""
+        for band_index in range(len(BAND_FREQUENCIES_HZ)):
+            self.z1[band_index][0] = 0.0
+            self.z1[band_index][1] = 0.0
+            self.z2[band_index][0] = 0.0
+            self.z2[band_index][1] = 0.0
+
     def process(self, pcm: np.ndarray) -> np.ndarray:
         if self.prepared.neutral:
             return pcm.astype(np.float64, copy=True)
@@ -222,6 +230,18 @@ class EqualizerProcessor:
         # mutex in the audio processing path. Caller is the sole writer.
         self._published = prepared
         return new_settings
+
+    def reset_state(self) -> None:
+        """Clear filter history while preserving the active/published settings.
+
+        Intended for the processing owner at a seek boundary, or for the
+        control thread only after the output stream has been fully released.
+        An in-progress parameter transition restarts from zero state.
+        """
+        for bank in self._banks:
+            bank.reset_state()
+        if self._transition is not None:
+            self._transition.elapsed_frames = 0
 
     def _prepare(self, settings: EqualizerSettings, generation: int) -> _PreparedSettings:
         limit_hz = self.sample_rate * 0.5 * NYQUIST_MARGIN
