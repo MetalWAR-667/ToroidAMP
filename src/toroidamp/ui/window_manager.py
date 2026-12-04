@@ -286,6 +286,7 @@ class WindowManager(QWidget):
         self.pl_mod.undock_requested.connect(self.undock_module)
         self.pl_mod.closed_signal.connect(lambda m: self.chassis.chip_pl.setChecked(False))
         self.pl_mod.track_double_clicked.connect(self._play_index)
+        self.pl_mod.play_next_requested.connect(self._queue_play_next)
         self.pl_mod.files_dropped.connect(self._on_files_dropped)
         self.pl_mod.shuffle_toggled.connect(self._on_shuffle_toggled)
         self.pl_mod.repeat_toggled.connect(self._on_repeat_toggled)
@@ -581,10 +582,25 @@ class WindowManager(QWidget):
     def _stop_playback(self):
         self.player_engine.stop()
 
-    def _play_next(self):
-        next_idx = self.playlist.get_next_index()
-        if next_idx is not None:
+    def _queue_play_next(self, canonical_index: int):
+        if self.playlist.queue_play_next(canonical_index):
+            item = self.playlist.items[canonical_index]
+            logger.info("Queued for Play Next: %s", item.title)
+
+    def _play_resolved_next(self, *, skip_current: bool = False, stop_if_none: bool = False):
+        """Use the shared queue-first resolver for manual and automatic advance."""
+        next_idx, was_queued = self.playlist.get_next_playback_index()
+        if next_idx is not None and (
+            not skip_current or was_queued or next_idx != self.playlist.current_index
+        ):
             self._play_index(next_idx)
+            return True
+        if stop_if_none:
+            self._stop_playback()
+        return False
+
+    def _play_next(self):
+        self._play_resolved_next()
 
     def _play_previous(self):
         prev_idx = self.playlist.get_previous_index()
@@ -860,11 +876,7 @@ class WindowManager(QWidget):
             logger.warning(f"Playback decoder failure on '{track_name}': {error_msg}")
             # Safely advance to next track if playlist has items
             if len(self.playlist) > 0:
-                next_idx = self.playlist.get_next_index()
-                if next_idx is not None and next_idx != self.playlist.current_index:
-                    self._play_index(next_idx)
-                else:
-                    self._stop_playback()
+                self._play_resolved_next(skip_current=True, stop_if_none=True)
             else:
                 self._stop_playback()
 
@@ -876,9 +888,7 @@ class WindowManager(QWidget):
         # consume_natural_eof() is set only where the decoder itself
         # genuinely ran out of frames, never by a user stop/pause/seek.
         elif self.player_engine.consume_natural_eof() and len(self.playlist) > 0:
-            next_idx = self.playlist.get_next_index()
-            if next_idx is not None and next_idx != self.playlist.current_index:
-                self._play_index(next_idx)
+            self._play_resolved_next(skip_current=True)
 
         # 2. Update Telemetry
         item = self.playlist.current_item

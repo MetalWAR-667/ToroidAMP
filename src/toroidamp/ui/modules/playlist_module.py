@@ -85,6 +85,7 @@ class PlaylistModule(ModuleShell):
     Compact Dockable Playlist Module.
     """
     track_double_clicked = Signal(int)
+    play_next_requested = Signal(int)
     files_dropped = Signal(list)
     shuffle_toggled = Signal(bool)
     repeat_toggled = Signal(bool)
@@ -404,6 +405,11 @@ class PlaylistModule(ModuleShell):
         play_action = menu.addAction("Play")
         play_action.triggered.connect(
             lambda checked=False, item=row_item: self._on_item_double_clicked(item)
+        )
+
+        play_next_action = menu.addAction("Play Next")
+        play_next_action.triggered.connect(
+            lambda checked=False, index=canonical_idx: self.play_next_requested.emit(index)
         )
 
         open_location_action = menu.addAction("Open File Location")

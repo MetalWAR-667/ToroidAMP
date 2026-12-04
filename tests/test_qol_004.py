@@ -85,7 +85,7 @@ class TestPlaylistContextMenu(unittest.TestCase):
         }
         return list(actions), callbacks
 
-    def test_menu_has_only_three_actions_and_play_uses_filtered_canonical_row(self):
+    def test_menu_keeps_existing_actions_and_play_uses_filtered_canonical_row(self):
         self.module.search_edit.setText("café")
         self.assertEqual(self.module._filtered_indices, [1, 2])
         self.module.list_widget.item(0).setSelected(True)
@@ -94,7 +94,7 @@ class TestPlaylistContextMenu(unittest.TestCase):
 
         names, callbacks = self._context_actions(self._row_position(1))
         self.assertEqual(
-            names, ["Play", "Open File Location", "Remove from Playlist"]
+            names, ["Play", "Play Next", "Open File Location", "Remove from Playlist"]
         )
         self.assertEqual(
             [item.data(Qt.UserRole) for item in self.module.list_widget.selectedItems()],

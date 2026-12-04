@@ -3,6 +3,7 @@ ToroidAMP - Playlist Data Model and Management Subsystem
 Supports track queuing, reordering, progression, shuffle, repeat, and M3U/M3U8 load/save.
 """
 
+from collections import deque
 from dataclasses import dataclass
 import os
 import random
@@ -71,6 +72,9 @@ class PlaylistManager:
         self._shuffle: bool = False
         self._repeat: bool = False # Repeat all
         self._shuffle_order: list[int] = []
+        # Runtime-only requests hold entry references so reorder and duplicate
+        # file paths cannot redirect a request to a different playlist row.
+        self._play_next_queue: deque[PlaylistItem] = deque()
 
     @property
     def items(self) -> list[PlaylistItem]:
@@ -119,6 +123,38 @@ class PlaylistManager:
         if self._shuffle:
             random.shuffle(self._shuffle_order)
 
+    @property
+    def play_next_queue_count(self) -> int:
+        """Number of still-valid, pending Play Next requests."""
+        return len(self._play_next_queue)
+
+    def queue_play_next(self, canonical_index: int) -> bool:
+        """Append a runtime-only request for the entry at a canonical index."""
+        if not 0 <= canonical_index < len(self._items):
+            return False
+        self._play_next_queue.append(self._items[canonical_index])
+        return True
+
+    def get_next_playback_index(self) -> tuple[Optional[int], bool]:
+        """Consume the FIFO Play Next head, then fall back to normal navigation.
+
+        The boolean reports whether the returned target came from the queue;
+        EOF handling uses it to distinguish an explicit repeat of the current
+        entry from ordinary repeat/navigation behavior.
+        """
+        while self._play_next_queue:
+            requested_item = self._play_next_queue.popleft()
+            for index, item in enumerate(self._items):
+                if item is requested_item:
+                    return index, True
+        return self.get_next_index(), False
+
+    def _discard_removed_play_next_items(self) -> None:
+        current_ids = {id(item) for item in self._items}
+        self._play_next_queue = deque(
+            item for item in self._play_next_queue if id(item) in current_ids
+        )
+
     def get_initial_playback_index(self) -> Optional[int]:
         """
         Resolves the index that initial playback should start from.
@@ -152,6 +188,7 @@ class PlaylistManager:
                 removed_paths.append(item.filepath)
 
         self._items = valid_items
+        self._discard_removed_play_next_items()
         if len(self._items) == 0:
             self._current_index = -1
         elif self._current_index >= len(self._items):
@@ -185,6 +222,7 @@ class PlaylistManager:
         """Removes an item at the specified index."""
         if 0 <= index < len(self._items):
             del self._items[index]
+            self._discard_removed_play_next_items()
             if len(self._items) == 0:
                 self._current_index = -1
             elif self._current_index >= len(self._items):
@@ -198,6 +236,7 @@ class PlaylistManager:
         self._items.clear()
         self._current_index = -1
         self._shuffle_order.clear()
+        self._play_next_queue.clear()
 
     def move_item(self, from_index: int, to_index: int) -> None:
         """Reorders an item from from_index to to_index."""
