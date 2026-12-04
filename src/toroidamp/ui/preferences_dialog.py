@@ -3,6 +3,7 @@
 from collections import Counter
 
 from PySide6.QtCore import QSignalBlocker, Qt, Signal
+from PySide6.QtGui import QGuiApplication
 from PySide6.QtWidgets import QCheckBox, QComboBox, QDialog, QDialogButtonBox, QLabel, QVBoxLayout
 
 from ..audio.output_devices import (
@@ -12,6 +13,7 @@ from ..audio.output_devices import (
     resolve_output_device,
 )
 from .theme import ThemeDefinition, ThemeManager, disconnect_theme_listener
+from .retina_displays import resolve_retina_display, screen_identity, screen_label
 
 
 class PreferencesDialog(QDialog):
@@ -26,6 +28,9 @@ class PreferencesDialog(QDialog):
         parent=None,
         output_devices: list[OutputDevice] | None = None,
         inventory_error: str | None = None,
+        retina_display: dict[str, str] | None = None,
+        screens: list | None = None,
+        display_inventory_error: str | None = None,
     ):
         super().__init__(parent)
         self.setWindowTitle("Preferences")
@@ -67,6 +72,19 @@ class PreferencesDialog(QDialog):
         self.output_device_status = QLabel()
         self.output_device_status.setObjectName("outputDeviceStatus")
         self.output_device_status.setWordWrap(True)
+        self.retina_display_label = QLabel("RETINA MELT — Display")
+        self.retina_display_label.setObjectName("retinaDisplayLabel")
+        self.retina_display_combo = QComboBox()
+        self.retina_display_combo.setObjectName("retinaDisplayCombo")
+        self.retina_display_combo.activated.connect(self._on_retina_display_activated)
+        self.retina_display_note = QLabel(
+            "Applied on the next RETINA MELT entry. An active fullscreen window is not moved."
+        )
+        self.retina_display_note.setObjectName("retinaDisplayNote")
+        self.retina_display_note.setWordWrap(True)
+        self.retina_display_warning = QLabel()
+        self.retina_display_warning.setObjectName("retinaDisplayWarning")
+        self.retina_display_warning.setWordWrap(True)
 
         buttons = QDialogButtonBox(QDialogButtonBox.Ok | QDialogButtonBox.Cancel)
         buttons.accepted.connect(self.accept)
@@ -83,6 +101,10 @@ class PreferencesDialog(QDialog):
         layout.addWidget(self.output_device_note)
         layout.addWidget(self.output_device_status)
         layout.addWidget(self.output_device_warning)
+        layout.addWidget(self.retina_display_label)
+        layout.addWidget(self.retina_display_combo)
+        layout.addWidget(self.retina_display_note)
+        layout.addWidget(self.retina_display_warning)
         layout.addWidget(buttons)
         self.set_play_welcome_announcement(play_welcome_announcement)
         self._saved_output_device = dict(audio_output_device) if audio_output_device else None
@@ -90,6 +112,7 @@ class PreferencesDialog(QDialog):
         self._inventory_error = inventory_error
         self.refresh_output_devices(audio_output_device, output_devices, inventory_error)
         self.update_output_route_status(None, False, None, None, False)
+        self.refresh_retina_displays(retina_display, screens, display_inventory_error)
 
         theme_manager = ThemeManager.get_instance()
         apply_theme_slot = self.apply_theme
@@ -206,6 +229,67 @@ class PreferencesDialog(QDialog):
         if self._inventory_error is None:
             self.output_device_warning.clear()
 
+    @property
+    def retina_display_preference(self) -> dict[str, str] | None:
+        """Preserve an unavailable saved target until the user chooses another row."""
+        if self._retina_display_selection_activated:
+            identity = self.retina_display_combo.currentData()
+            return dict(identity) if isinstance(identity, dict) else None
+        return dict(self._saved_retina_display) if self._saved_retina_display else None
+
+    def refresh_retina_displays(
+        self,
+        saved_identity: dict[str, str] | None = None,
+        screens: list | None = None,
+        inventory_error: str | None = None,
+    ) -> None:
+        """Refresh monitor choices when Preferences opens; this is not hotplug polling."""
+        if screens is None:
+            screens = list(QGuiApplication.screens())
+        else:
+            screens = list(screens)
+        primary = QGuiApplication.primaryScreen()
+        self._saved_retina_display = dict(saved_identity) if saved_identity else None
+        self._retina_display_selection_activated = False
+        self.retina_display_combo.clear()
+        self.retina_display_combo.addItem("System default", None)
+
+        resolved, resolution_error = resolve_retina_display(
+            saved_identity, screens, primary
+        )
+        for screen in screens:
+            identity = screen_identity(screen)
+            self.retina_display_combo.addItem(screen_label(screen), identity)
+            row = self.retina_display_combo.count() - 1
+            item = self.retina_display_combo.model().item(row)
+            if identity is None:
+                if item is not None:
+                    item.setEnabled(False)
+                    item.setToolTip("This display does not expose a usable logical identity.")
+                continue
+            _resolved, identity_error = resolve_retina_display(
+                identity, screens, primary
+            )
+            if identity_error == "ambiguous" and item is not None:
+                item.setEnabled(False)
+                item.setToolTip("Duplicate display identity; it cannot be selected safely.")
+            if screen is resolved and resolution_error is None:
+                self.retina_display_combo.setCurrentIndex(row)
+
+        if inventory_error:
+            warning = f"Displays could not be enumerated: {inventory_error}. Saved preference is preserved."
+        elif resolution_error == "missing":
+            warning = "Saved display was not found. System default is effective; the saved preference is preserved."
+        elif resolution_error == "ambiguous":
+            warning = "Saved display identity is ambiguous. System default is effective; the saved preference is preserved."
+        else:
+            warning = ""
+        self.retina_display_warning.setText(warning)
+
+    def _on_retina_display_activated(self, _index: int) -> None:
+        self._retina_display_selection_activated = True
+        self.retina_display_warning.clear()
+
     def update_output_route_status(
         self,
         active_identity: dict[str, str] | None,
@@ -261,6 +345,8 @@ class PreferencesDialog(QDialog):
             QLabel#outputDeviceWarning {{ color: {palette.warning}; }}
             QLabel#sleepTimerNote {{ color: {palette.text_muted}; }}
             QLabel#sleepTimerStatus {{ color: {palette.text_secondary}; }}
+            QLabel#retinaDisplayNote {{ color: {palette.text_muted}; }}
+            QLabel#retinaDisplayWarning {{ color: {palette.warning}; }}
             QComboBox {{
                 color: {palette.text_primary};
                 background-color: {palette.bg_control};

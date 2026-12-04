@@ -25,6 +25,7 @@ from .theme import ThemeManager, ThemeDefinition
 from .shortcuts import AppShortcutFilter
 from .media_keys import WindowsGlobalMediaKeys
 from .osd import TrackChangeOSD
+from .retina_displays import resolve_retina_display
 
 from ..audio.player import PlayerEngine, PlaybackState
 from ..audio.output_devices import enumerate_output_devices, resolve_output_device
@@ -66,6 +67,7 @@ class WindowManager(QWidget):
         )
         self._sleep_timer_selected_minutes = 15
         self._is_shutting_down = False
+        self._retina_active_screen = None
         self.sleep_timer.remaining_changed.connect(self._on_sleep_timer_remaining_changed)
         self.sleep_timer.expired.connect(self._on_sleep_timer_expired)
 
@@ -272,6 +274,10 @@ class WindowManager(QWidget):
             self.realign_docked_modules()
 
     def _wire_signals(self):
+        app = QGuiApplication.instance()
+        if app is not None:
+            app.screenRemoved.connect(self._on_screen_removed)
+
         # Chassis Controls
         self.chassis.scale_changed.connect(self._on_scale_changed)
         self.chassis.retina_melt_requested.connect(self._enter_retina_melt)
@@ -326,6 +332,7 @@ class WindowManager(QWidget):
     def _open_preferences(self):
         # Refresh only when the user opens Preferences; this is not hotplug polling.
         self._refresh_output_device_inventory()
+        screens = list(QGuiApplication.screens())
         if self._preferences_dialog is None:
             self._preferences_dialog = PreferencesDialog(
                 self.session_state.play_welcome_announcement,
@@ -333,6 +340,8 @@ class WindowManager(QWidget):
                 parent=self,
                 output_devices=self.output_device_inventory,
                 inventory_error=self.output_inventory_error,
+                retina_display=self.session_state.retina_display,
+                screens=screens,
             )
             self._preferences_dialog.accepted.connect(self._save_preferences)
             self._preferences_dialog.sleep_timer_requested.connect(
@@ -346,6 +355,10 @@ class WindowManager(QWidget):
                 self.session_state.audio_output_device,
                 self.output_device_inventory,
                 self.output_inventory_error,
+            )
+            self._preferences_dialog.refresh_retina_displays(
+                self.session_state.retina_display,
+                screens,
             )
         self._update_preferences_output_status()
         self._preferences_dialog.set_sleep_timer_status(
@@ -379,6 +392,9 @@ class WindowManager(QWidget):
         )
         self.session_state.audio_output_device = (
             self._preferences_dialog.audio_output_device_preference
+        )
+        self.session_state.retina_display = (
+            self._preferences_dialog.retina_display_preference
         )
         self.player_engine.set_output_device_preference(self.session_state.audio_output_device)
         self.session_manager.save()
@@ -574,6 +590,7 @@ class WindowManager(QWidget):
 
         # Close all windows and tray
         self.retina_melt.hide()
+        self._retina_active_screen = None
         self.vis_mod.hide()
         self.pl_mod.hide()
         self.chassis.hide()
@@ -810,10 +827,31 @@ class WindowManager(QWidget):
 
 
     def _enter_retina_melt(self):
+        # A saved choice applies only on a fresh entry. Preferences changes
+        # must never move a fullscreen window or its active GL canvas.
+        if self.retina_melt.isVisible():
+            return
+
+        screens = list(QGuiApplication.screens())
+        active_screen, resolution_error = resolve_retina_display(
+            self.session_state.retina_display,
+            screens,
+            QGuiApplication.primaryScreen(),
+        )
+        if active_screen is None:
+            logger.error("RETINA MELT cannot start: no usable display is available")
+            return
+        if resolution_error:
+            logger.warning(
+                "Saved RETINA display could not be resolved (%s); using System default",
+                resolution_error,
+            )
+
         self.prior_scale = self.chassis.mode
         if self.prior_scale == "normal":
             self.saved_vis_visible = self.vis_mod.isVisible()
             self.saved_pl_visible = self.pl_mod.isVisible()
+        self._retina_active_screen = active_screen
         self.chassis.hide()
         self.vis_mod.hide()
         self._sync_embedded_host(self.vis_mod, False)
@@ -821,9 +859,27 @@ class WindowManager(QWidget):
         self._sync_embedded_host(self.pl_mod, False)
         self.retina_melt.set_volume(self.player_engine.volume)
         self.retina_melt.set_visualizer_index(self.vis_mod.vis_idx)
-        self.retina_melt.show_fullscreen_experience()
+        if not self.retina_melt.show_fullscreen_experience(active_screen):
+            self._exit_retina_melt()
+
+    def _on_screen_removed(self, removed_screen):
+        """Exit RETINA if its active display disappears; never move its GL context."""
+        if self._is_shutting_down:
+            return
+        active_screen = self._retina_active_screen
+        if active_screen is None or (
+            removed_screen is not active_screen and removed_screen != active_screen
+        ):
+            return
+
+        self._retina_active_screen = None
+        logger.warning("RETINA MELT display disconnected; restoring the player window")
+        # Qt may already have hidden or remapped the fullscreen surface as the
+        # display disappears. Always run the existing UI restoration route.
+        self._exit_retina_melt()
 
     def _exit_retina_melt(self):
+        self._retina_active_screen = None
         self.retina_melt.hide()
         self.vis_mod._update_presentation_mode()
         self.chassis.set_mode(self.prior_scale, animated=False)

@@ -1721,8 +1721,14 @@ class RetinaMeltWindow(QWidget):
             self.hud_timer.start(2500)
         event.accept()
 
-    def show_fullscreen_experience(self):
-        screen_geom = QGuiApplication.primaryScreen().geometry()
+    def show_fullscreen_experience(self, screen=None):
+        """Show fullscreen on a resolved display, defaulting to the system primary."""
+        if screen is None:
+            screen = QGuiApplication.primaryScreen()
+        if screen is None:
+            return False
+
+        screen_geom = screen.geometry()
         self.surf_w = screen_geom.width()
         self.surf_h = screen_geom.height()
         self.surface = pygame.Surface((self.surf_w, self.surf_h))
@@ -1733,6 +1739,7 @@ class RetinaMeltWindow(QWidget):
         self.hud.move((self.surf_w - self.hud.width()) // 2, self.surf_h - 95)
         self.show_and_pin_hud()
         self.showFullScreen()
+        return True
 
     def keyPressEvent(self, event: QKeyEvent):
         if event.key() in (Qt.Key_Escape, Qt.Key_F, Qt.Key_F11):

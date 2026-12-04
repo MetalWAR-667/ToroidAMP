@@ -59,6 +59,7 @@ class SessionState:
     theme_id: str = "default"
     play_welcome_announcement: bool = True
     audio_output_device: dict[str, str] | None = None
+    retina_display: dict[str, str] | None = None
 
     # Visualizer Settings
     visualizer_parameters: dict[str, dict[str, float]] = field(default_factory=dict) # {vis_id: {param_name: val}}
@@ -156,6 +157,18 @@ class SessionManager:
                     "host_api": output_device["host_api"],
                 }
 
+            retina_display = data.get("retina_display")
+            if not isinstance(retina_display, dict):
+                retina_display = None
+            else:
+                retina_display = {
+                    key: value.strip()
+                    for key in ("name", "manufacturer", "model", "serial_number")
+                    if isinstance((value := retina_display.get(key)), str) and value.strip()
+                }
+                if not retina_display:
+                    retina_display = None
+
             self.state = SessionState(
                 version=data.get("version", 1),
                 scale=data.get("scale", "normal"),
@@ -170,6 +183,7 @@ class SessionManager:
                 theme_id=str(data.get("theme_id", "default")) if str(data.get("theme_id", "default")) in ("default", "cyber_yellow") else "default",
                 play_welcome_announcement=bool(data.get("play_welcome_announcement", True)),
                 audio_output_device=output_device,
+                retina_display=retina_display,
 
                 chassis_pos=WindowPosition(
                     x=int(chassis_d.get("x", 250)),
