@@ -93,6 +93,12 @@ def main():
         raise
 
 
+def _start_welcome_if_enabled(voice_service, enabled: bool) -> None:
+    """Start the asynchronous recorded welcome only when the restored preference allows it."""
+    if enabled:
+        voice_service.speak_startup_phrase_async()
+
+
 def _run(logger: logging.Logger):
     # GLSL-002: request an explicit OpenGL 3.3 Core Profile context before
     # the QApplication is constructed -- must happen before, since Qt only
@@ -172,9 +178,13 @@ def _run(logger: logging.Logger):
         window_manager.pl_mod.refresh()
         window_manager.load_and_play(cli_files[0])
     else:
-        # Announce startup identity line asynchronously
-        logger.info("Triggering asynchronous startup voice identity line")
-        voice_service.speak_startup_phrase_async()
+        # Session preferences are restored by WindowManager before this point.
+        if window_manager.session_state.play_welcome_announcement:
+            logger.info("Triggering asynchronous startup voice identity line")
+        _start_welcome_if_enabled(
+            voice_service,
+            window_manager.session_state.play_welcome_announcement,
+        )
 
     exit_code = app.exec()
 

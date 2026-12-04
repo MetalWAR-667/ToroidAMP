@@ -24,6 +24,7 @@ class ToroidTrayIcon(QSystemTrayIcon):
     prev_requested = Signal()
     next_requested = Signal()
     exit_requested = Signal()
+    preferences_requested = Signal()
 
     def __init__(self, parent=None):
         super().__init__(parent)
@@ -37,6 +38,7 @@ class ToroidTrayIcon(QSystemTrayIcon):
 
         self._theme_manager = ThemeManager.get_instance()
         self._menu = QMenu()
+        self.activated.connect(self._on_tray_activated)
         # ThemeManager is a process-wide singleton; disconnect via the
         # QObject-level `destroyed` signal (fires for every destruction
         # path) so it never retains a connection to an already-destroyed
@@ -51,6 +53,9 @@ class ToroidTrayIcon(QSystemTrayIcon):
         self.apply_theme(self._theme_manager.current_theme)
 
     def apply_theme(self, theme: ThemeDefinition):
+        # Rebuild actions so theme changes replace the menu instead of
+        # accumulating duplicate actions and signal connections.
+        self._menu.clear()
         pal = theme.palette
         typo = theme.typography
         mono_font = f"'{typo.monospace_family}', monospace"
@@ -100,6 +105,9 @@ class ToroidTrayIcon(QSystemTrayIcon):
         self.action_restore = self._menu.addAction("⇱ Restore Player")
         self.action_restore.triggered.connect(self.restore_requested.emit)
 
+        self.action_preferences = self._menu.addAction("Preferences…")
+        self.action_preferences.triggered.connect(self.preferences_requested.emit)
+
         self._menu.addSeparator()
 
         # Exit Application Action
@@ -107,7 +115,6 @@ class ToroidTrayIcon(QSystemTrayIcon):
         self.action_exit.triggered.connect(self.exit_requested.emit)
 
         self.setContextMenu(self._menu)
-        self.activated.connect(self._on_tray_activated)
 
         logger.info("System Tray Icon created")
 

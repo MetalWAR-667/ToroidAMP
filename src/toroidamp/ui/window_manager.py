@@ -17,6 +17,7 @@ from .modules.base import ModuleShell
 from .modules.visualizer_module import VisualizerModule
 from .modules.playlist_module import PlaylistModule
 from .tray import ToroidTrayIcon
+from .preferences_dialog import PreferencesDialog
 from .neon import ReactiveNeonController
 from .theme import ThemeManager, ThemeDefinition
 from .shortcuts import AppShortcutFilter
@@ -107,6 +108,7 @@ class WindowManager(QWidget):
         # 4. System Tray Icon
         self.tray_icon = ToroidTrayIcon(self)
         self.tray_icon.show()
+        self._preferences_dialog: PreferencesDialog | None = None
 
         # Experience scale memory
         self.prior_scale = self.session_state.scale
@@ -298,6 +300,30 @@ class WindowManager(QWidget):
         self.tray_icon.prev_requested.connect(self._play_previous)
         self.tray_icon.next_requested.connect(self._play_next)
         self.tray_icon.exit_requested.connect(self.shutdown)
+        self.tray_icon.preferences_requested.connect(self._open_preferences)
+
+    def _open_preferences(self):
+        if self._preferences_dialog is None:
+            self._preferences_dialog = PreferencesDialog(
+                self.session_state.play_welcome_announcement,
+                parent=self,
+            )
+            self._preferences_dialog.accepted.connect(self._save_preferences)
+        else:
+            self._preferences_dialog.set_play_welcome_announcement(
+                self.session_state.play_welcome_announcement
+            )
+        self._preferences_dialog.show()
+        self._preferences_dialog.raise_()
+        self._preferences_dialog.activateWindow()
+
+    def _save_preferences(self):
+        if self._preferences_dialog is None:
+            return
+        self.session_state.play_welcome_announcement = (
+            self._preferences_dialog.play_welcome_announcement
+        )
+        self.session_manager.save()
 
     def _on_fade_toggled(self, enabled: bool):
         self.player_engine.fade_enabled = enabled

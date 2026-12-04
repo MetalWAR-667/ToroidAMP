@@ -47,9 +47,11 @@ def test_welcome_uses_recorded_pcm_asynchronously_without_tts_or_music_autoplay(
     voice = (REPO_ROOT / "src/toroidamp/audio/voice.py").read_text(encoding="utf-8")
     assert "pyttsx3" not in voice and "_synthesize_and_play" not in voice
     assert "window_manager.load_and_play(cli_files[0])" in startup
-    assert startup.index("window_manager.load_and_play(cli_files[0])") < startup.index(
-        "voice_service.speak_startup_phrase_async()"
+    assert startup.index("window_manager.load_and_play(cli_files[0])") < startup.rindex(
+        "_start_welcome_if_enabled("
     )
+    assert "window_manager.session_state.play_welcome_announcement" in startup
+    assert "def _start_welcome_if_enabled" in startup
     assert "player.play(" not in startup
 
 
