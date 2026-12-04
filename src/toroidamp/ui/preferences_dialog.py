@@ -2,7 +2,7 @@
 
 from collections import Counter
 
-from PySide6.QtCore import Qt
+from PySide6.QtCore import QSignalBlocker, Qt, Signal
 from PySide6.QtWidgets import QCheckBox, QComboBox, QDialog, QDialogButtonBox, QLabel, QVBoxLayout
 
 from ..audio.output_devices import (
@@ -16,6 +16,8 @@ from .theme import ThemeDefinition, ThemeManager, disconnect_theme_listener
 
 class PreferencesDialog(QDialog):
     """Preferences surface containing only settings that are currently available."""
+
+    sleep_timer_requested = Signal(bool, int)
 
     def __init__(
         self,
@@ -32,6 +34,23 @@ class PreferencesDialog(QDialog):
 
         self.play_welcome_checkbox = QCheckBox("Play welcome announcement")
         self.play_welcome_checkbox.setObjectName("playWelcomeAnnouncement")
+        self.sleep_timer_checkbox = QCheckBox("Stop playback automatically")
+        self.sleep_timer_checkbox.setObjectName("sleepTimerEnabled")
+        self.sleep_timer_duration_combo = QComboBox()
+        self.sleep_timer_duration_combo.setObjectName("sleepTimerDuration")
+        for duration in (15, 30, 60, 90):
+            self.sleep_timer_duration_combo.addItem(f"{duration} minutes", duration)
+        self.sleep_timer_status = QLabel("No active sleep timer.")
+        self.sleep_timer_status.setObjectName("sleepTimerStatus")
+        self.sleep_timer_note = QLabel(
+            "Session only. Changes apply immediately; choosing a new duration replaces the countdown."
+        )
+        self.sleep_timer_note.setObjectName("sleepTimerNote")
+        self.sleep_timer_note.setWordWrap(True)
+        self.sleep_timer_checkbox.toggled.connect(self._emit_sleep_timer_request)
+        self.sleep_timer_duration_combo.currentIndexChanged.connect(
+            self._on_sleep_timer_duration_changed
+        )
         self.output_device_label = QLabel("Preferred output device")
         self.output_device_label.setObjectName("outputDeviceLabel")
         self.output_device_combo = QComboBox()
@@ -55,6 +74,10 @@ class PreferencesDialog(QDialog):
 
         layout = QVBoxLayout(self)
         layout.addWidget(self.play_welcome_checkbox)
+        layout.addWidget(self.sleep_timer_checkbox)
+        layout.addWidget(self.sleep_timer_duration_combo)
+        layout.addWidget(self.sleep_timer_status)
+        layout.addWidget(self.sleep_timer_note)
         layout.addWidget(self.output_device_label)
         layout.addWidget(self.output_device_combo)
         layout.addWidget(self.output_device_note)
@@ -82,6 +105,41 @@ class PreferencesDialog(QDialog):
 
     def set_play_welcome_announcement(self, enabled: bool) -> None:
         self.play_welcome_checkbox.setChecked(bool(enabled))
+
+    def set_sleep_timer_status(
+        self,
+        active: bool,
+        duration_minutes: int,
+        remaining_seconds: int,
+        expired: bool = False,
+    ) -> None:
+        """Reflect runtime timer state without issuing a new timer request."""
+        check_blocker = QSignalBlocker(self.sleep_timer_checkbox)
+        combo_blocker = QSignalBlocker(self.sleep_timer_duration_combo)
+        self.sleep_timer_checkbox.setChecked(active)
+        row = self.sleep_timer_duration_combo.findData(duration_minutes)
+        self.sleep_timer_duration_combo.setCurrentIndex(max(0, row))
+        del combo_blocker
+        del check_blocker
+
+        if expired:
+            self.sleep_timer_status.setText("Timer expired.")
+        elif active:
+            minutes, seconds = divmod(max(0, remaining_seconds), 60)
+            remaining = f"{minutes} min" if seconds == 0 else f"{minutes}:{seconds:02d} remaining"
+            self.sleep_timer_status.setText(f"Stops in {remaining}.")
+        else:
+            self.sleep_timer_status.setText("No active sleep timer.")
+
+    def _emit_sleep_timer_request(self, *_args) -> None:
+        duration = self.sleep_timer_duration_combo.currentData()
+        if duration is not None:
+            self.sleep_timer_requested.emit(
+                self.sleep_timer_checkbox.isChecked(), int(duration)
+            )
+
+    def _on_sleep_timer_duration_changed(self, _index: int) -> None:
+        self._emit_sleep_timer_request()
 
     @property
     def audio_output_device_preference(self) -> dict[str, str] | None:
@@ -201,6 +259,8 @@ class PreferencesDialog(QDialog):
             QLabel#outputDevicePendingNote {{ color: {palette.text_muted}; }}
             QLabel#outputDeviceStatus {{ color: {palette.text_secondary}; }}
             QLabel#outputDeviceWarning {{ color: {palette.warning}; }}
+            QLabel#sleepTimerNote {{ color: {palette.text_muted}; }}
+            QLabel#sleepTimerStatus {{ color: {palette.text_secondary}; }}
             QComboBox {{
                 color: {palette.text_primary};
                 background-color: {palette.bg_control};

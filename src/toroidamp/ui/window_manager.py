@@ -19,6 +19,7 @@ from .modules.playlist_module import PlaylistModule
 from .tray import ToroidTrayIcon
 from .preferences_dialog import PreferencesDialog
 from .history_dialog import PlaybackHistoryDialog
+from .sleep_timer import SleepTimer
 from .neon import ReactiveNeonController
 from .theme import ThemeManager, ThemeDefinition
 from .shortcuts import AppShortcutFilter
@@ -48,7 +49,8 @@ class WindowManager(QWidget):
         player: PlayerEngine,
         handoff: AnalysisHandoff,
         playlist: PlaylistManager,
-        session_manager: Optional[SessionManager] = None
+        session_manager: Optional[SessionManager] = None,
+        sleep_timer_development_duration_override_seconds: int | None = None,
     ):
         super().__init__(None, Qt.Window | Qt.FramelessWindowHint)
         self.setAttribute(Qt.WA_TranslucentBackground)
@@ -58,6 +60,14 @@ class WindowManager(QWidget):
         self.handoff = handoff
         self.playlist = playlist
         self.session_manager = session_manager or SessionManager()
+        self.sleep_timer = SleepTimer(
+            parent=self,
+            development_duration_override_seconds=sleep_timer_development_duration_override_seconds,
+        )
+        self._sleep_timer_selected_minutes = 15
+        self._is_shutting_down = False
+        self.sleep_timer.remaining_changed.connect(self._on_sleep_timer_remaining_changed)
+        self.sleep_timer.expired.connect(self._on_sleep_timer_expired)
 
         # Load session state
         self.session_state = self.session_manager.load()
@@ -325,6 +335,9 @@ class WindowManager(QWidget):
                 inventory_error=self.output_inventory_error,
             )
             self._preferences_dialog.accepted.connect(self._save_preferences)
+            self._preferences_dialog.sleep_timer_requested.connect(
+                self._on_sleep_timer_requested
+            )
         else:
             self._preferences_dialog.set_play_welcome_announcement(
                 self.session_state.play_welcome_announcement
@@ -335,6 +348,11 @@ class WindowManager(QWidget):
                 self.output_inventory_error,
             )
         self._update_preferences_output_status()
+        self._preferences_dialog.set_sleep_timer_status(
+            self.sleep_timer.is_active,
+            self._sleep_timer_selected_minutes,
+            self.sleep_timer.remaining_seconds,
+        )
         self._preferences_dialog.show()
         self._preferences_dialog.raise_()
         self._preferences_dialog.activateWindow()
@@ -377,6 +395,37 @@ class WindowManager(QWidget):
             self.player_engine.output_route_error,
             self.player_engine.has_active_output_stream,
         )
+
+    def _on_sleep_timer_requested(self, enabled: bool, duration_minutes: int) -> None:
+        if self._is_shutting_down:
+            return
+        self._sleep_timer_selected_minutes = duration_minutes
+        if enabled:
+            self.sleep_timer.start(duration_minutes)
+        else:
+            self.sleep_timer.cancel()
+
+    def _on_sleep_timer_remaining_changed(self, remaining_seconds: int) -> None:
+        dialog = self._preferences_dialog
+        if dialog is not None:
+            dialog.set_sleep_timer_status(
+                self.sleep_timer.is_active,
+                self._sleep_timer_selected_minutes,
+                remaining_seconds,
+            )
+
+    def _on_sleep_timer_expired(self) -> None:
+        if self._is_shutting_down:
+            return
+        if self._preferences_dialog is not None:
+            self._preferences_dialog.set_sleep_timer_status(
+                False,
+                self._sleep_timer_selected_minutes,
+                0,
+                expired=True,
+            )
+        if self.player_engine.state in (PlaybackState.PLAYING, PlaybackState.PAUSED):
+            self._stop_playback()
 
     def _on_fade_toggled(self, enabled: bool):
         self.player_engine.fade_enabled = enabled
@@ -465,6 +514,7 @@ class WindowManager(QWidget):
         if getattr(self, "_is_shutting_down", False):
             return
         self._is_shutting_down = True
+        self.sleep_timer.cancel()
 
         logger.info("Executing ToroidAMP shutdown sequence")
         self.save_current_session()
