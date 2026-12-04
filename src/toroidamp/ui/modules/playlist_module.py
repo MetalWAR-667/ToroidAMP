@@ -24,6 +24,30 @@ from ...audio.playlist import PlaylistManager, PlaylistItem, SUPPORTED_AUDIO_EXT
 logger = logging.getLogger(__name__)
 
 
+def _playlist_menu_stylesheet(theme: ThemeDefinition) -> str:
+    """Return the shared dark menu style used by Playlist menus."""
+    pal = theme.palette
+    return f"""
+        QMenu {{
+            background-color: {pal.bg_surface_alt};
+            border: 1px solid {pal.border_panel};
+            color: {pal.text_primary};
+            font-family: monospace;
+            font-size: 10px;
+            padding: 4px;
+        }}
+        QMenu::item {{
+            padding: 4px 16px 4px 12px;
+            border-radius: 2px;
+        }}
+        QMenu::item:selected {{
+            background-color: {pal.primary};
+            color: {pal.bg_lcd};
+            font-weight: bold;
+        }}
+    """
+
+
 def open_file_location_in_explorer(filepath: str) -> bool:
     """Ask Windows Explorer to select an existing file without invoking a shell."""
     if not os.path.isfile(filepath):
@@ -364,7 +388,7 @@ class PlaylistModule(ModuleShell):
             self.track_double_clicked.emit(canonical_idx)
 
     def _show_item_context_menu(self, position: QPoint):
-        """Show the single track action for the row under the pointer."""
+        """Show track actions for the row under the pointer."""
         row_item = self.list_widget.itemAt(position)
         if row_item is None:
             return
@@ -375,9 +399,28 @@ class PlaylistModule(ModuleShell):
 
         filepath = self.manager.items[canonical_idx].filepath
         menu = QMenu(self.list_widget)
+        menu.setStyleSheet(_playlist_menu_stylesheet(self._current_theme))
+
+        play_action = menu.addAction("Play")
+        play_action.triggered.connect(
+            lambda checked=False, item=row_item: self._on_item_double_clicked(item)
+        )
+
         open_location_action = menu.addAction("Open File Location")
         open_location_action.triggered.connect(
             lambda checked=False, path=filepath: open_file_location_in_explorer(path)
+        )
+
+        selected_indices = [
+            item.data(Qt.UserRole) for item in self.list_widget.selectedItems()
+            if item.data(Qt.UserRole) is not None
+        ]
+        remove_indices = selected_indices if row_item.isSelected() else [canonical_idx]
+        remove_action = menu.addAction("Remove from Playlist")
+        remove_action.triggered.connect(
+            lambda checked=False, indices=remove_indices: self._remove_selected(
+                canonical_indices=indices
+            )
         )
         menu.exec(self.list_widget.mapToGlobal(position))
 
@@ -394,19 +437,30 @@ class PlaylistModule(ModuleShell):
             self.manager.add_files(paths)
             self.refresh()
 
-    def _remove_selected(self):
+    def _remove_selected(self, _checked=False, *, canonical_indices=None):
         """
         Removes every selected row in one operation using canonical indices
         (falls back to the current row when nothing is explicitly selected).
         """
-        canonical_indices = sorted(
-            {self.list_widget.item(r).data(Qt.UserRole) for r in range(self.list_widget.count()) if self.list_widget.item(r).isSelected()},
-            reverse=True
-        )
-        if not canonical_indices:
-            curr = self.list_widget.currentItem()
-            if curr and curr.data(Qt.UserRole) is not None:
-                canonical_indices = [curr.data(Qt.UserRole)]
+        if canonical_indices is None:
+            canonical_indices = sorted(
+                {
+                    self.list_widget.item(r).data(Qt.UserRole)
+                    for r in range(self.list_widget.count())
+                    if self.list_widget.item(r).isSelected()
+                    and self.list_widget.item(r).data(Qt.UserRole) is not None
+                },
+                reverse=True,
+            )
+            if not canonical_indices:
+                curr = self.list_widget.currentItem()
+                if curr and curr.data(Qt.UserRole) is not None:
+                    canonical_indices = [curr.data(Qt.UserRole)]
+        else:
+            canonical_indices = sorted(
+                {idx for idx in canonical_indices if 0 <= idx < len(self.manager)},
+                reverse=True,
+            )
         if not canonical_indices:
             return
         for idx in canonical_indices:
@@ -461,27 +515,8 @@ class PlaylistModule(ModuleShell):
 
     def _m3u_menu(self):
         """Presents an action chooser menu for loading or saving M3U/M3U8 playlists."""
-        pal = self._current_theme.palette
         menu = QMenu(self)
-        menu.setStyleSheet(f"""
-            QMenu {{
-                background-color: {pal.bg_surface_alt};
-                border: 1px solid {pal.border_panel};
-                color: {pal.text_primary};
-                font-family: monospace;
-                font-size: 10px;
-                padding: 4px;
-            }}
-            QMenu::item {{
-                padding: 4px 16px 4px 12px;
-                border-radius: 2px;
-            }}
-            QMenu::item:selected {{
-                background-color: {pal.primary};
-                color: {pal.bg_lcd};
-                font-weight: bold;
-            }}
-        """)
+        menu.setStyleSheet(_playlist_menu_stylesheet(self._current_theme))
         
         load_action = menu.addAction("LOAD M3U PLAYLIST")
         save_action = menu.addAction("SAVE M3U8 PLAYLIST")

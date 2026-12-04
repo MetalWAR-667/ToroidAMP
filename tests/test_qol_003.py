@@ -5,7 +5,7 @@ import sys
 import tempfile
 import unittest
 from pathlib import Path
-from unittest.mock import patch
+from unittest.mock import MagicMock, patch
 
 os.environ.setdefault("QT_QPA_PLATFORM", "offscreen")
 
@@ -111,11 +111,19 @@ class TestOpenTrackLocation(unittest.TestCase):
         with patch("toroidamp.ui.modules.playlist_module.QMenu") as menu_factory, patch.object(
             playlist_module.subprocess, "Popen"
         ) as popen:
+            actions = {}
+
+            def add_action(label):
+                action = MagicMock()
+                actions[label] = action
+                return action
+
+            menu_factory.return_value.addAction.side_effect = add_action
             self._send_context_menu(self._row_position(1))
             menu = menu_factory.return_value
-            action = menu.addAction.return_value
-            self.assertEqual(menu.addAction.call_args.args[0], "Open File Location")
+            self.assertIn("Open File Location", actions)
             menu.exec.assert_called_once()
+            action = actions["Open File Location"]
             callback = action.triggered.connect.call_args.args[0]
             callback(False)
 
