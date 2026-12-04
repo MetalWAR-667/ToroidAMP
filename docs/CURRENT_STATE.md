@@ -27,10 +27,10 @@ Current architectural truth belongs in `ARCHITECTURE.md`.
 ## 2. Project Status
 
 **Project:** ToroidAMP
-**Stage:** Release Gate (v0.669, Windows)
-**Current Phase:** RELEASE-GATE-0.669-WINDOWS
-  - RELEASE-GATE-0.669-WINDOWS: PASS
-**Status:** RELEASE GATE CLOSED (Next: Metal reviews and publishes). The BASELINE maintenance batch is tracked separately below; closure is **CLOSED / COMMITTED (`93db09d`)**.
+**Stage:** Windows 1.0 development (v0.669 release gate closed)
+**Current Phase:** DSP-002 — Graphic Equalizer + Preamp
+  - DSP-002A — Equalizer Filter Processor Probe: CLOSED / AUTOMATED PASS / REVIEW PASS
+**Status:** DSP-002 is authorized for Windows 1.0. DSP-002A is **CLOSED / AUTOMATED PASS / REVIEW PASS**; DSP-002B/C/D remain pending and unimplemented. The v0.669 Windows release gate remains closed with publication NOT AUTHORIZED. The BASELINE maintenance batch is **CLOSED / COMMITTED (`93db09d`)**.
 **Implementation:** PRODUCTION APPLICATION (`toroidamp` v0.669)
 **v0.669:** READY_FOR_PUBLICATION (Windows only — not yet RELEASED; Linux parity for post-0.667 content is deferred)
 **BASELINE maintenance batch:** REPAIR-001..006 IMPLEMENTED / FUNCTIONAL PASS; independent BASELINE-REVIEW-001 = REVIEW PASS WITH NON-BLOCKING OBSERVATIONS. BASELINE-INTEGRATION-001 = COMPLETE / PASS; human closure checklist 5/5 PASS. Batch closure is **CLOSED / COMMITTED (`93db09d`)**; release publication is **NOT AUTHORIZED**.
@@ -54,6 +54,8 @@ Current architectural truth belongs in `ARCHITECTURE.md`.
 
 **QoL-009:** RETINA MELT Display Placement I — **CLOSED / AUTOMATED PASS / MANUAL PASS / REVIEW PASS**. Independent review passed for the logical display preference, safe fallback, entry-only placement, screen-disconnect exit and preservation of the player/audio contracts. Metal confirmed all 8/8 manual functional checks. Preferences persists a logical QScreen identity (name, manufacturer, model and serial number; no screen index) in the existing `session.json`. Missing or ambiguous identities use the primary screen without overwriting the saved request. The target geometry is set before fullscreen, preference changes apply on the next entry, and disconnecting the active display restores the player without moving the active GL canvas. Screen identity remains best-effort across driver/topology changes; duplicate identities fall back to primary, and continuous hotplug monitoring is not added. Focused validation: 7 QoL-009 tests and 86 related Preferences, SessionManager, theme, RETINA, GPU and shutdown regressions passed. **Native `QOpenGLContext` recreation/cleanup/shader recovery remains unverified.** The functional checks do not establish native context recreation; retain this as an explicit residual validation risk.
 
+**DSP-002:** Graphic Equalizer + Preamp — **AUTHORIZED for Windows 1.0; implementation staged**. Decision Gate accepted architecture B; general/professional EQ remains out of scope.
+**DSP-002A:** Equalizer Filter Processor Probe — **CLOSED / AUTOMATED PASS / REVIEW PASS**. New isolated `src/toroidamp/audio/equalizer.py` implements ten stereo float32 peaking bands (RBJ, Q=√2), preamp ±12 dB, exact Flat/bypass transparency and retained settings. Coefficients are prepared in `set_settings`; sample changes use a 30 ms crossfade between two state-seeded filter banks, without denominator interpolation. Bands at or above 0.9×Nyquist are omitted while their gains remain saved. `tests/test_dsp_002a.py`: 34 passed, including center/combined response, ± gain/preamp, state continuity, stereo separation, impulse stability at 22.05/32/44.1/48/96 kHz, bypass, Nyquist and parameter changes. Local isolated NumPy benchmark (Python 3.14.6 / NumPy 2.5.2, Windows 11): p95 was 9.2–10.8% of the block deadline steady and 18.3–20.8% during the 30 ms dual-bank transition for 32–1024 frames at 48 kHz. This is not a full callback or hardware benchmark. Metal confirmed a manual regression PASS for the existing player; since the processor is not integrated, that is not EQ listening validation. No PlayerEngine, UI, persistence, decoder, device, shader or limiter integration; no listening validation. Positive preamp intentionally can produce values above 1.0; no second clipper was added, and integration must retain the existing final limiter.
 **Post-Windows 1.0 proposals (deferred; no implementation authorized):**
 * **RETINA-QOL-010 — Dual Display Player Visibility — PROPOSED / DEFERRED.** Keep Player Normal/Mini visible and operational on the primary monitor while RETINA MELT runs on a secondary display. Requires a Decision Gate covering `WindowManager`, focus, and lifecycle.
 * **RETINA-QOL-011 — RETINA MELT Clean View — PROPOSED / DEFERRED.** Allow hiding and restoring RETINA MELT overlay controls while always preserving an accessible exit path.
@@ -494,13 +496,15 @@ QoL-008 — Sleep Timer I                             CLOSED / AUTOMATED PASS / 
 GPU-LIFECYCLE-001 — OpenGL context reinitialization safety CLOSED / AUTOMATED PASS / MANUAL PASS / REVIEW PASS
 RETINA-EXIT-001 — Native close routing CLOSED / AUTOMATED PASS / MANUAL PASS / REVIEW PASS
 QoL-009 — RETINA MELT Display Placement I            CLOSED / AUTOMATED PASS / MANUAL PASS / REVIEW PASS
+DSP-002 — Graphic Equalizer + Preamp               AUTHORIZED / WINDOWS 1.0
+DSP-002A — Equalizer Filter Processor Probe         CLOSED / AUTOMATED PASS / REVIEW PASS
 BASELINE-REPAIR-001..006 — Test/doc reconciliation     IMPLEMENTED / REVIEW PASS
   - Integration validation: COMPLETE / PASS (51/51 modules; 730 PASS, 0 FAIL, 113 subtests, 3 skips)
   - Human validation: COMPLETE / PASS (5/5)
   - Batch closure: CLOSED / COMMITTED (93db09d)
   - Release publication: NOT AUTHORIZED
 
-Next: native OpenGL context recreation/cleanup/shader recovery remains an unverified QoL-009 residual; Metal’s 8/8 functional checks do not establish that evidence. RETINA-QOL-010 and RETINA-QOL-011 remain post-Windows 1.0 proposals, PROPOSED / DEFERRED, without implementation authorization. Device hotplug monitoring and stronger identity remain separate future considerations under QoL-005B.
+Next: DSP-002B/C/D remain pending; any playback integration requires a full callback performance and real-audio gate. QoL-009 native OpenGL context recreation remains an unverified residual. RETINA-QOL-010 and RETINA-QOL-011 remain post-Windows 1.0 proposals, PROPOSED / DEFERRED.
 ```
 
 

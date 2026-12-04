@@ -745,6 +745,10 @@ They should also not accumulate casually.
 * **UI-001 — Desktop Toolkit**: **CLOSED -> PySide6**.
 * **RUNTIME-001 — Concurrency Model**: **CLOSED -> Isolated audio callback + UI timer analysis consumer**. Audio output never waits on UI or visualizer rendering.
 
+### Authorized Work
+
+* **DSP-002 — Graphic Equalizer + Preamp**: **AUTHORIZED for Windows 1.0; implementation is staged**. Architecture B uses a standalone NumPy processor with a narrow PlayerEngine callback integration planned after DSP-002A. Intended placement is after crossfade and before fade, `AnalysisHandoff`, master volume, and the existing output limiter. DSP-002A is CLOSED / AUTOMATED PASS / REVIEW PASS as an isolated probe; it has not integrated the processor into playback or established EQ listening quality.
+
 ### Deferred Decisions
 
 * **PACKAGE-001 — Distribution Strategy (DEFERRED)**: PyInstaller / Nuitka desktop packaging.

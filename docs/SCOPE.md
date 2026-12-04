@@ -45,6 +45,7 @@ V1 must provide:
 * Automatic progression to the next playlist item.
 * Basic repeat behavior.
 * Basic shuffle behavior.
+* Optional 10-band graphic equalizer, preamp, bypass, and bundled presets, scoped to the authorized DSP-002 Windows 1.0 cut.
 
 Playback must continue while the main application window is minimized.
 
@@ -324,8 +325,8 @@ The following are not V1 requirements:
 * metadata editing;
 * lyrics retrieval;
 * album-art downloading;
-* advanced DSP;
-* professional equalization;
+* advanced DSP beyond explicitly authorized cuts such as DSP-001 and DSP-002;
+* professional equalization beyond the optional 10-band Windows 1.0 EQ authorized by DSP-002;
 * audio conversion;
 * CD ripping;
 * CD burning;
@@ -363,7 +364,7 @@ Possible areas include:
 * SPC;
 * VGM;
 * richer tracker metadata;
-* optional equalization;
+* custom equalizer presets and professional/advanced equalization;
 * skins/themes;
 * compact/miniplayer modes;
 * additional playlist formats.

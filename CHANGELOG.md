@@ -37,6 +37,7 @@ Progress will resume when morale improves.
 - **Test-process native crash (BASELINE-REPAIR-001)**: the reproducible crash in `test_rc_polish_001.py` was caused by a leaked PortAudio stream; the test now completes the DSP-001A 25 ms transport micro-fade and releases its stream. The exact native teardown mechanism remains a hypothesis.
 
 ### Internal / Test Maintenance
+- **DSP-002A — Equalizer Filter Processor Probe — CLOSED / AUTOMATED PASS / REVIEW PASS**: added an isolated NumPy 10-band stereo peaking-EQ processor with a preamp, transparent Flat/bypass paths, stateful block processing and smoothed parameter changes. Metal confirmed a manual regression PASS for existing playback; this is not EQ listening validation. The probe is not connected to playback and adds no UI, presets, persistence or limiter changes.
 - **Donor-isolation guard (BASELINE-REPAIR-002)**: distinguishes first-party MetalWar Credits resources from real MetalWar-Installer dependencies, with negative controls sharing the production-scan detector.
 - **GPU visualizer tests (BASELINE-REPAIR-004)**: Cyber Bloom and Toroid Identity resolve by stable `get_id()`; the UX-005 `V` shortcut path is exercised and the obsolete M-to-cycle expectation is removed.
 - **Tracked shader fixtures (BASELINE-REPAIR-005)**: mandatory shader tests use project-owned fixtures under `tests/assets/shaders/` instead of ignored `user_shaders/`; real compile/render coverage and malformed-GLSL rejection are retained. `iChannel0..3` remains DEFERRED / NOT AUTHORIZED.
