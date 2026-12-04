@@ -8,7 +8,7 @@ import logging
 import os
 from typing import Optional
 from PySide6.QtWidgets import QWidget, QApplication
-from PySide6.QtCore import Qt, QTimer
+from PySide6.QtCore import Qt, QTimer, QSignalBlocker
 from PySide6.QtGui import QGuiApplication
 
 from .chassis import UnifiedChassis
@@ -19,6 +19,7 @@ from .modules.playlist_module import PlaylistModule
 from .tray import ToroidTrayIcon
 from .preferences_dialog import PreferencesDialog
 from .history_dialog import PlaybackHistoryDialog
+from .equalizer_dialog import EqualizerDialog
 from .sleep_timer import SleepTimer
 from .neon import ReactiveNeonController
 from .theme import ThemeManager, ThemeDefinition
@@ -28,6 +29,8 @@ from .osd import TrackChangeOSD
 from .retina_displays import resolve_retina_display
 
 from ..audio.player import PlayerEngine, PlaybackState
+from ..audio.equalizer import EqualizerSettings
+from ..audio.equalizer_presets import identify_preset
 from ..audio.output_devices import enumerate_output_devices, resolve_output_device
 from ..audio.playlist import PlaylistManager, collect_audio_files
 from ..analysis.audio_frame import AnalysisHandoff, AudioFrame
@@ -68,12 +71,25 @@ class WindowManager(QWidget):
         self._sleep_timer_selected_minutes = 15
         self._is_shutting_down = False
         self._retina_active_screen = None
+        self._retina_restore_equalizer = False
+        self._equalizer_dialog: EqualizerDialog | None = None
+        self._equalizer_preset_id = "flat"
+        self._equalizer_save_timer = QTimer(self)
+        self._equalizer_save_timer.setSingleShot(True)
+        self._equalizer_save_timer.setInterval(250)
+        self._equalizer_save_timer.timeout.connect(self.session_manager.save)
         self.sleep_timer.remaining_changed.connect(self._on_sleep_timer_remaining_changed)
         self.sleep_timer.expired.connect(self._on_sleep_timer_expired)
 
         # Load session state
         self.session_state = self.session_manager.load()
         self.player_engine.set_output_device_preference(self.session_state.audio_output_device)
+        self._equalizer_preset_id = self.session_state.equalizer_preset_id
+        self.player_engine.set_equalizer_settings(
+            band_gains_db=tuple(self.session_state.equalizer_band_gains_db),
+            preamp_db=self.session_state.equalizer_preamp_db,
+            bypass=self.session_state.equalizer_bypass,
+        )
         # QoL-005A: resolve the saved logical identity for Preferences only.
         # This enumerates PortAudio metadata and never opens or changes a stream.
         self._refresh_output_device_inventory()
@@ -290,6 +306,7 @@ class WindowManager(QWidget):
         self.chassis.seek_changed.connect(self._on_seek)
         self.chassis.volume_changed.connect(self._on_volume_changed)
         self.chassis.toggle_fade_clicked.connect(self._on_fade_toggled)
+        self.chassis.toggle_eq_clicked.connect(self._toggle_equalizer)
         self.chassis.toggle_vis_clicked.connect(self._toggle_vis)
         self.chassis.toggle_pl_clicked.connect(self._toggle_pl)
         self.chassis.files_dropped.connect(self._on_files_dropped)
@@ -448,6 +465,79 @@ class WindowManager(QWidget):
         self.session_state.fade_enabled = enabled
         self.session_manager.save()
 
+    def _toggle_equalizer(self, visible: bool) -> None:
+        """Show or hide the reusable EQ panel without touching playback."""
+        if self._is_shutting_down:
+            return
+        if self._equalizer_dialog is None:
+            settings = self.player_engine.equalizer_settings
+            self._equalizer_dialog = EqualizerDialog(
+                settings,
+                self._equalizer_preset_id,
+                parent=self.chassis,
+            )
+            self._equalizer_dialog.settings_changed.connect(self._on_equalizer_settings_changed)
+            self._equalizer_dialog.reset_requested.connect(self._reset_equalizer)
+            self._equalizer_dialog.visibility_changed.connect(self._on_equalizer_visibility_changed)
+
+        dialog = self._equalizer_dialog
+        if visible:
+            if not dialog.property("initialPlacementDone"):
+                screen = QGuiApplication.screenAt(self.chassis.frameGeometry().center()) or QGuiApplication.primaryScreen()
+                if screen is not None:
+                    available = screen.availableGeometry()
+                    player_target, panel_target = dialog.position_pair_left_of_player(
+                        self.chassis.frameGeometry(),
+                        self.chassis.size(),
+                        dialog.size(),
+                        available,
+                    )
+                    if player_target != self.chassis.frameGeometry():
+                        self.chassis.move(player_target.topLeft())
+                    dialog.setGeometry(panel_target)
+                dialog.setProperty("initialPlacementDone", True)
+            dialog.show()
+            dialog.raise_()
+            dialog.activateWindow()
+        else:
+            dialog.hide()
+
+    def _on_equalizer_settings_changed(self, settings: EqualizerSettings, _preset_id: str) -> None:
+        if self._is_shutting_down:
+            return
+        self.player_engine.set_equalizer_settings(
+            band_gains_db=settings.band_gains_db,
+            preamp_db=settings.preamp_db,
+            bypass=settings.bypass,
+        )
+        self._equalizer_preset_id = identify_preset(settings.band_gains_db, settings.preamp_db)
+        self._store_equalizer_session(settings)
+        self._equalizer_save_timer.start()
+
+    def _reset_equalizer(self) -> None:
+        if self._is_shutting_down:
+            return
+        settings = self.player_engine.reset_equalizer()
+        self._equalizer_preset_id = "flat"
+        if self._equalizer_dialog is not None:
+            self._equalizer_dialog.set_settings(settings, "flat")
+        self._store_equalizer_session(settings)
+        self._equalizer_save_timer.start()
+
+    def _store_equalizer_session(self, settings: EqualizerSettings) -> None:
+        self.session_state.equalizer_bypass = settings.bypass
+        self.session_state.equalizer_band_gains_db = list(settings.band_gains_db)
+        self.session_state.equalizer_preamp_db = settings.preamp_db
+        self.session_state.equalizer_preset_id = self._equalizer_preset_id
+
+    def _on_equalizer_visibility_changed(self, visible: bool) -> None:
+        blocker = QSignalBlocker(self.chassis.chip_eq)
+        self.chassis.chip_eq.setChecked(visible)
+        del blocker
+        if not visible and not self._is_shutting_down:
+            self._equalizer_save_timer.stop()
+            self.save_current_session()
+
     def _on_theme_toggle(self):
         new_theme_id = self.theme_manager.toggle_theme()
         self.neon_controller.set_theme_id(new_theme_id)
@@ -477,6 +567,12 @@ class WindowManager(QWidget):
         st.fade_enabled = self.player_engine.fade_enabled
         st.crossfade_duration = self.player_engine.crossfade_duration
         st.normalization_enabled = self.player_engine.normalization_enabled
+        eq_settings = self.player_engine.equalizer_settings
+        st.equalizer_bypass = eq_settings.bypass
+        st.equalizer_band_gains_db = list(eq_settings.band_gains_db)
+        st.equalizer_preamp_db = eq_settings.preamp_db
+        st.equalizer_preset_id = identify_preset(eq_settings.band_gains_db, eq_settings.preamp_db)
+        self._equalizer_preset_id = st.equalizer_preset_id
         st.shuffle = self.playlist.shuffle
         st.repeat = self.playlist.repeat
         st.selected_visualizer_idx = self.vis_mod.vis_idx
@@ -530,7 +626,9 @@ class WindowManager(QWidget):
         if getattr(self, "_is_shutting_down", False):
             return
         self._is_shutting_down = True
+        self._retina_restore_equalizer = False
         self.sleep_timer.cancel()
+        self._equalizer_save_timer.stop()
 
         logger.info("Executing ToroidAMP shutdown sequence")
         self.save_current_session()
@@ -851,6 +949,11 @@ class WindowManager(QWidget):
         if self.prior_scale == "normal":
             self.saved_vis_visible = self.vis_mod.isVisible()
             self.saved_pl_visible = self.pl_mod.isVisible()
+        self._retina_restore_equalizer = bool(
+            self._equalizer_dialog is not None and self._equalizer_dialog.isVisible()
+        )
+        if self._equalizer_dialog is not None and self._equalizer_dialog.isVisible():
+            self._equalizer_dialog.hide()
         self._retina_active_screen = active_screen
         self.chassis.hide()
         self.vis_mod.hide()
@@ -879,11 +982,15 @@ class WindowManager(QWidget):
         self._exit_retina_melt()
 
     def _exit_retina_melt(self):
+        restore_equalizer = self._retina_restore_equalizer
+        self._retina_restore_equalizer = False
         self._retina_active_screen = None
         self.retina_melt.hide()
         self.vis_mod._update_presentation_mode()
         self.chassis.set_mode(self.prior_scale, animated=False)
         self.chassis.show()
+        if restore_equalizer and not self._is_shutting_down:
+            self._toggle_equalizer(True)
 
     def _toggle_vis(self):
         if self.vis_mod.isVisible():

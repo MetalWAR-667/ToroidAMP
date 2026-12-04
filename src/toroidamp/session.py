@@ -6,12 +6,18 @@ and cross-platform standard directory handling.
 
 import json
 import logging
+import math
 import os
 import tempfile
 from dataclasses import asdict, dataclass, field
 from pathlib import Path
 from typing import Any, Optional
 
+from .audio.equalizer_presets import (
+    EQUALIZER_BAND_COUNT,
+    VALID_PRESET_IDS,
+    identify_preset,
+)
 from .paths import get_app_data_dir
 
 logger = logging.getLogger("toroidamp.session")
@@ -60,6 +66,10 @@ class SessionState:
     play_welcome_announcement: bool = True
     audio_output_device: dict[str, str] | None = None
     retina_display: dict[str, str] | None = None
+    equalizer_bypass: bool = True
+    equalizer_band_gains_db: list[float] = field(default_factory=lambda: [0.0] * EQUALIZER_BAND_COUNT)
+    equalizer_preamp_db: float = 0.0
+    equalizer_preset_id: str = "flat"
 
     # Visualizer Settings
     visualizer_parameters: dict[str, dict[str, float]] = field(default_factory=dict) # {vis_id: {param_name: val}}
@@ -126,6 +136,51 @@ class SessionManager:
             return 0
         return parsed if parsed > 0 else 0
 
+    @staticmethod
+    def _validated_equalizer(data: dict[str, Any]) -> tuple[bool, list[float], float, str]:
+        """Restore the EQ as a unit; incomplete or malformed records become Flat/bypass."""
+        default = (True, [0.0] * EQUALIZER_BAND_COUNT, 0.0, "flat")
+
+        def valid_db(value: Any) -> bool:
+            # Compare integers against the small contract range before any
+            # float conversion: math.isfinite(10**400) raises OverflowError.
+            if type(value) is int:
+                return -12 <= value <= 12
+            return (
+                type(value) is float
+                and math.isfinite(value)
+                and -12.0 <= value <= 12.0
+            )
+
+        keys = (
+            "equalizer_bypass",
+            "equalizer_band_gains_db",
+            "equalizer_preamp_db",
+            "equalizer_preset_id",
+        )
+        if not all(key in data for key in keys):
+            return default
+
+        bypass = data["equalizer_bypass"]
+        gains_raw = data["equalizer_band_gains_db"]
+        preamp_raw = data["equalizer_preamp_db"]
+        preset_id = data["equalizer_preset_id"]
+        if type(bypass) is not bool or not isinstance(gains_raw, list) or len(gains_raw) != EQUALIZER_BAND_COUNT:
+            return default
+        if any(not valid_db(value) for value in gains_raw):
+            return default
+        if not valid_db(preamp_raw):
+            return default
+        if not isinstance(preset_id, str) or preset_id not in VALID_PRESET_IDS:
+            return default
+
+        gains = [float(value) for value in gains_raw]
+        preamp = float(preamp_raw)
+        # Settings are authoritative: a stale preset label must not misdescribe
+        # the restored curve. Bypass is intentionally separate from identity.
+        preset_id = identify_preset(gains, preamp)
+        return bypass, gains, preamp, preset_id
+
 
     def load(self) -> SessionState:
         """Loads and validates session JSON. Falls back cleanly on error."""
@@ -169,6 +224,8 @@ class SessionManager:
                 if not retina_display:
                     retina_display = None
 
+            eq_bypass, eq_gains, eq_preamp, eq_preset_id = self._validated_equalizer(data)
+
             self.state = SessionState(
                 version=data.get("version", 1),
                 scale=data.get("scale", "normal"),
@@ -184,6 +241,10 @@ class SessionManager:
                 play_welcome_announcement=bool(data.get("play_welcome_announcement", True)),
                 audio_output_device=output_device,
                 retina_display=retina_display,
+                equalizer_bypass=eq_bypass,
+                equalizer_band_gains_db=eq_gains,
+                equalizer_preamp_db=eq_preamp,
+                equalizer_preset_id=eq_preset_id,
 
                 chassis_pos=WindowPosition(
                     x=int(chassis_d.get("x", 250)),

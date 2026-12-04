@@ -80,6 +80,7 @@ class UnifiedChassis(QWidget):
     seek_changed = Signal(int)
     volume_changed = Signal(float)
     toggle_fade_clicked = Signal(bool)
+    toggle_eq_clicked = Signal(bool)
     toggle_vis_clicked = Signal()
     toggle_pl_clicked = Signal()
     files_dropped = Signal(list)
@@ -322,6 +323,7 @@ class UnifiedChassis(QWidget):
             }}
         """
         self.chip_fade.setStyleSheet(chip_fade_style)
+        self.chip_eq.setStyleSheet(chip_fade_style)
         self.chip_vis.setStyleSheet(chip_fade_style)
 
         # 6. Apply Combined Base + QSS Override on normal_widget
@@ -713,6 +715,13 @@ class UnifiedChassis(QWidget):
         self.chip_fade.setChecked(True)
         self.chip_fade.toggled.connect(self.toggle_fade_clicked.emit)
         c_layout.addWidget(self.chip_fade)
+
+        self.chip_eq = QPushButton("EQ", ctrl_bar)
+        self.chip_eq.setObjectName("normalBtnEqualizer")
+        self.chip_eq.setToolTip("Equalizer")
+        self.chip_eq.setCheckable(True)
+        self.chip_eq.toggled.connect(self.toggle_eq_clicked.emit)
+        c_layout.addWidget(self.chip_eq)
 
         self.chip_vis = QPushButton("VIS", ctrl_bar)
         self.chip_vis.setObjectName("normalBtnVis")
