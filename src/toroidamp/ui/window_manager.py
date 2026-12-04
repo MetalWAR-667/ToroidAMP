@@ -18,6 +18,7 @@ from .modules.visualizer_module import VisualizerModule
 from .modules.playlist_module import PlaylistModule
 from .tray import ToroidTrayIcon
 from .preferences_dialog import PreferencesDialog
+from .history_dialog import PlaybackHistoryDialog
 from .neon import ReactiveNeonController
 from .theme import ThemeManager, ThemeDefinition
 from .shortcuts import AppShortcutFilter
@@ -29,6 +30,7 @@ from ..audio.output_devices import enumerate_output_devices, resolve_output_devi
 from ..audio.playlist import PlaylistManager, collect_audio_files
 from ..analysis.audio_frame import AnalysisHandoff, AudioFrame
 from ..session import SessionManager, SessionState, WindowPosition, ModulePosition
+from ..playback_history import PlaybackHistory
 
 
 logger = logging.getLogger("toroidamp.ui")
@@ -114,6 +116,8 @@ class WindowManager(QWidget):
         self.tray_icon = ToroidTrayIcon(self)
         self.tray_icon.show()
         self._preferences_dialog: PreferencesDialog | None = None
+        self.playback_history = PlaybackHistory()
+        self._history_dialog: PlaybackHistoryDialog | None = None
 
         # Experience scale memory
         self.prior_scale = self.session_state.scale
@@ -307,6 +311,7 @@ class WindowManager(QWidget):
         self.tray_icon.next_requested.connect(self._play_next)
         self.tray_icon.exit_requested.connect(self.shutdown)
         self.tray_icon.preferences_requested.connect(self._open_preferences)
+        self.tray_icon.history_requested.connect(self._open_playback_history)
 
     def _open_preferences(self):
         # Refresh only when the user opens Preferences; this is not hotplug polling.
@@ -541,6 +546,8 @@ class WindowManager(QWidget):
             else:
                 self.player_engine.load(filepath)
                 self.player_engine.play()
+            if self.player_engine.state == PlaybackState.PLAYING:
+                self._record_playback_start(filepath)
             logger.info(f"Playing: {filepath}")
 
             # Track Change OSD Notification (UX-005D)
@@ -551,6 +558,28 @@ class WindowManager(QWidget):
                 self.osd.show_track(title, format_str=ext, reference_widget=self.chassis)
         except Exception as e:
             logger.error(f"Failed to load track '{filepath}': {e}")
+
+
+    def _record_playback_start(self, filepath: str) -> None:
+        """Record only after the playback path returned with the engine PLAYING."""
+        item = self.playlist.current_item
+        normalized_path = os.path.normcase(os.path.abspath(filepath))
+        if item and os.path.normcase(os.path.abspath(item.filepath)) == normalized_path:
+            title = item.title
+        else:
+            title = os.path.splitext(os.path.basename(filepath))[0]
+        self.playback_history.record(filepath, title)
+        if self._history_dialog is not None:
+            self._history_dialog.set_entries(self.playback_history.entries)
+
+
+    def _open_playback_history(self):
+        if self._history_dialog is None:
+            self._history_dialog = PlaybackHistoryDialog(parent=self)
+        self._history_dialog.set_entries(self.playback_history.entries)
+        self._history_dialog.show()
+        self._history_dialog.raise_()
+        self._history_dialog.activateWindow()
 
 
     def _play_index(self, index: int):

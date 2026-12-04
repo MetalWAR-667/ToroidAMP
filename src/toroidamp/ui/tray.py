@@ -25,6 +25,7 @@ class ToroidTrayIcon(QSystemTrayIcon):
     next_requested = Signal()
     exit_requested = Signal()
     preferences_requested = Signal()
+    history_requested = Signal()
 
     def __init__(self, parent=None):
         super().__init__(parent)
@@ -104,6 +105,9 @@ class ToroidTrayIcon(QSystemTrayIcon):
         # Show / Restore Action
         self.action_restore = self._menu.addAction("⇱ Restore Player")
         self.action_restore.triggered.connect(self.restore_requested.emit)
+
+        self.action_history = self._menu.addAction("History")
+        self.action_history.triggered.connect(self.history_requested.emit)
 
         self.action_preferences = self._menu.addAction("Preferences…")
         self.action_preferences.triggered.connect(self.preferences_requested.emit)
