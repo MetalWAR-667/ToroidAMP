@@ -27,15 +27,15 @@ Current architectural truth belongs in `ARCHITECTURE.md`.
 ## 2. Project Status
 
 **Project:** ToroidAMP
-**Stage:** Windows 1.0 development (v0.669 release gate closed)
-**Current Phase:** Windows 1.0 development — VERSION-001 CLOSED
+**Stage:** Windows 1.0 RC1 preparation (`1.0.0rc1`; not published)
+**Current Phase:** Windows 1.0 RC1 preparation — VERSION-002 CLOSED
   - DSP-002A — Equalizer Filter Processor Probe: CLOSED / AUTOMATED PASS / REVIEW PASS
   - DSP-002B — Playback Integration I: CLOSED / AUTOMATED PASS / MANUAL PASS / REVIEW PASS
   - DSP-002C — Equalizer UI, Presets & Persistence: CLOSED / AUTOMATED PASS / MANUAL PASS / REVIEW PASS
   - DSP-002D — Live EQ Controls & Windows ONEDIR Validation: CLOSED / AUTOMATED PASS / MANUAL PASS / REVIEW PASS
 **Status:** DSP-002 is authorized for Windows 1.0. DSP-002A is **CLOSED / AUTOMATED PASS / REVIEW PASS**, DSP-002B is **CLOSED / AUTOMATED PASS / MANUAL PASS / REVIEW PASS**, and DSP-002C is **CLOSED / AUTOMATED PASS / MANUAL PASS / REVIEW PASS**; DSP-002D is CLOSED / AUTOMATED PASS / MANUAL PASS / REVIEW PASS. The v0.669 Windows release gate remains closed with publication NOT AUTHORIZED. The BASELINE maintenance batch is **CLOSED / COMMITTED (`93db09d`)**.
-**Implementation:** PRODUCTION APPLICATION (`toroidamp` v0.669)
-**v0.669:** READY_FOR_PUBLICATION (Windows only — not yet RELEASED; Linux parity for post-0.667 content is deferred)
+**Implementation:** PRODUCTION APPLICATION (`toroidamp` `1.0.0rc1`)
+**Windows 1.0:** RC1 preparation; publication NOT AUTHORIZED. Linux parity for post-0.667 content remains deferred.
 **BASELINE maintenance batch:** REPAIR-001..006 IMPLEMENTED / FUNCTIONAL PASS; independent BASELINE-REVIEW-001 = REVIEW PASS WITH NON-BLOCKING OBSERVATIONS. BASELINE-INTEGRATION-001 = COMPLETE / PASS; human closure checklist 5/5 PASS. Batch closure is **CLOSED / COMMITTED (`93db09d`)**; release publication is **NOT AUTHORIZED**.
 **QoL-002:** Playlist search toolbar button — **CLOSED / MANUAL PASS** (25 focused UX-005 tests, 9 in the UX-005C class; visual smoke in Default/Cyber Yellow and at minimum module size).
 **QoL-003:** Open Track Location — **CLOSED / MANUAL PASS / REVIEW PASS**. The initial Explorer invocation opened Documents; the argument form was corrected to pass `/select,` separately from the canonical absolute path and Metal confirmed the corrected behavior manually. Focused automated regression passes; independent review confirmed the implementation and 55 related tests.
@@ -62,7 +62,9 @@ Current architectural truth belongs in `ARCHITECTURE.md`.
 **DSP-002B:** Playback Integration I — **CLOSED / AUTOMATED PASS / MANUAL PASS / REVIEW PASS**. `PlayerEngine` owns the DSP-002A processor and provides internal settings publication/reset methods; startup defaults remain Flat, 0 dB preamp and bypass. Processing order is decode + per-track gain → same-stream crossfade mix → EQ/preamp → seek/playback fade → `AnalysisHandoff` → master volume → existing soft limiter. This places visualizer input post-EQ while preserving the existing final limiter and adds no clipping stage. Filter history is recreated for a newly loaded track/sample rate, reset at an applied seek and after successfully released Stop, and kept continuous through same-rate crossfades. Different-rate crossfades retain their normal-load fallback, now performed outside the playback lock. A callback EQ exception fails open to pre-EQ audio, latches EQ off until a safe reset, and is reported once from the UI tick without callback logging. Settings remain in memory only; no Preferences/UI/session changes. Metal confirmed 7/7 manual checks; this listening validation is not an objective distortion measurement or a guarantee of no underruns on every device. The development-only `tools/dev_eq_audition.py` listens to one real track through a single normal PlayerEngine stream and is not registered or included in frozen application packaging.
 **DSP-002C:** Equalizer UI, Presets & Persistence — **CLOSED / AUTOMATED PASS / MANUAL PASS / REVIEW PASS**. Metal confirmed the main EQ functionality, RETINA MELT visibility correction, dark native window chrome in Default and Cyber Yellow, and manual playback/listening checks. A player EQ chip opens one reusable, non-modal panel; it does not open at startup and can be hidden/reopened without losing the live settings. Ten gains, preamp, bypass and preset/Custom state are restored from additive `session.json` fields through the existing atomic `SessionManager`; old, incomplete or invalid records fall back to Flat/0 dB/bypass. EQ type/range validation rejects extreme integers before float finiteness checks, so malformed EQ values default only the EQ fields and preserve valid session data. Presets are pure data in `audio/equalizer_presets.py`; their moderate curves and recommended preamps are starter values, not objectively characterized sound profiles. UI updates use `PlayerEngine.set_equalizer_settings()` and the existing 30 ms smoothing path; no stream restart, master-volume/fade change, UI-thread DSP, or preset library editing is introduced. Session writes are debounced during slider movement and flushed on panel hide or application shutdown. On first opening, the player may shift right to make room for the EQ panel on its left; both windows are clamped to the screen, and the panel remains independently movable. During RETINA MELT, the panel is hidden and restored only if it was visible at entry; normal exit, Alt+F4 and display disconnect share the existing restoration route, while shutdown clears the restoration request. The EQ retains the native Windows frame and requests DWM dark titlebar mode with a fallback attribute; non-Windows platforms keep their existing native chrome. Focused DSP-002C plus SessionManager, Preferences, playback and RETINA regressions: **131 passed**. Manual listening checks do not provide objective distortion measurements or guarantee underrun-free operation on every device.
 **DSP-002D:** Live EQ Controls & Windows ONEDIR Validation — **CLOSED / AUTOMATED PASS / MANUAL PASS / REVIEW PASS**. Direct band/preamp edits and non-Flat preset selections disable Bypass; selecting Flat sets all bands and preamp to 0 dB while preserving the previous Bypass state. Reset Flat restores Flat/0 dB/bypass; the explicit Bypass control remains independent. Automated: 35 DSP-002D tests passed; the related DSP/Playback/RETINA regression set passed 186 tests plus 8 subtests. Metal confirmed 8/8 checks on the earlier ONEDIR and 5/5 focused Flat/Bypass checks on the rebuilt ONEDIR under `tamp`. Tracks reported: `Diamond Head - In The Heat Of The Night.mp3` (44 kHz, 320 kbps); `tubularbells-metal hr.mod` (44 kHz and 2 kbps reported); `dalezy-lotus_drei_remix.xm` (44 kHz and 4 kbps reported). The physical output device was not identified; no individual coverage is claimed for WAV, FLAC, OGG, S3M or IT. Synthetic callback benchmark: 54 configurations; worst p95 54.945% and maximum 76.320% of block deadline. This does not guarantee underrun-free operation on physical devices.
-**VERSION-001:** Normal Player Version Label — **CLOSED / AUTOMATED PASS / MANUAL PASS / REVIEW PASS**. The Normal header displays `v1.0` in Default and Cyber Yellow. Mini and RETINA are unchanged. This is a visible label only: package metadata (`pyproject.toml`) and startup logging remain at `0.669`; Windows 1.0 is not published.
+**VERSION-001:** Normal Player Version Label — **CLOSED / AUTOMATED PASS / MANUAL PASS / REVIEW PASS**. The Normal header displays `v1.0` in Default and Cyber Yellow. Mini and RETINA are unchanged.
+**VERSION-002:** Internal Version Alignment / RC1 — **CLOSED / AUTOMATED PASS / MANUAL PASS / REVIEW PASS**. The canonical package version is `1.0.0rc1`; runtime version reporting and startup logging resolve from that source. Metal confirmed the startup log reports `1.0.0rc1` and the Normal interface shows `v1.0`. Windows 1.0 remains unpublished; RC1 preparation continues.
+**Version utility compatibility:** `tools/bump_version.py` prerelease support is **DEFERRED** and is not a blocker for RC1. The approved promotion to `1.0.0` will use a direct, controlled change to the canonical version in `pyproject.toml`.
 
 **EQ-UI-POLISH — Compact Layout, Contrast & Shared Window Chrome — PROPOSED / DEFERRED (post-Windows 1.0; no implementation authorized).** Proposed work includes reducing panel dimensions and slider travel, tightening margins, consistent cyan/magenta use, and evaluating a reusable custom header.
 
@@ -466,6 +468,8 @@ At the end of every significant development cut:
 
 ## 15. Current Snapshot
 
+The snapshot below is historical v0.669 release-gate context, retained for audit traceability. The current RC1 status is recorded above.
+
 ```text
 TOROIDAMP
 
@@ -515,7 +519,7 @@ BASELINE-REPAIR-001..006 — Test/doc reconciliation     IMPLEMENTED / REVIEW PA
   - Batch closure: CLOSED / COMMITTED (93db09d)
   - Release publication: NOT AUTHORIZED
 
-Next: continue only under the next explicitly authorized Windows 1.0 cut. Publication remains NOT AUTHORIZED.
+Next: continue RC1 preparation only under the next explicitly authorized cut. Windows 1.0 publication remains NOT AUTHORIZED.
 ```
 
 
