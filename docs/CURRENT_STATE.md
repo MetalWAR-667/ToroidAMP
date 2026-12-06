@@ -65,6 +65,7 @@ Current architectural truth belongs in `ARCHITECTURE.md`.
 **VERSION-001:** Normal Player Version Label — **CLOSED / AUTOMATED PASS / MANUAL PASS / REVIEW PASS**. The Normal header displays `v1.0` in Default and Cyber Yellow. Mini and RETINA are unchanged.
 **VERSION-002:** Internal Version Alignment / RC1 — **CLOSED / AUTOMATED PASS / MANUAL PASS / REVIEW PASS**. The canonical package version is `1.0.0rc1`; runtime version reporting and startup logging resolve from that source. Metal confirmed the startup log reports `1.0.0rc1` and the Normal interface shows `v1.0`. Windows 1.0 remains unpublished; RC1 preparation continues.
 **Version utility compatibility:** `tools/bump_version.py` prerelease support is **DEFERRED** and is not a blocker for RC1. The approved promotion to `1.0.0` will use a direct, controlled change to the canonical version in `pyproject.toml`.
+**DOCS-001A:** Public README & User Guide — **CLOSED / MANUAL PASS / REVIEW PASS**. README and HOWTOUSE describe the Windows `1.0.0rc1` preparation state, verified workflows, source/ONEDIR execution boundaries, and supported-platform limitations. Metal approved the editorial content and the independent documentation review passed.
 
 **EQ-UI-POLISH — Compact Layout, Contrast & Shared Window Chrome — PROPOSED / DEFERRED (post-Windows 1.0; no implementation authorized).** Proposed work includes reducing panel dimensions and slider travel, tightening margins, consistent cyan/magenta use, and evaluating a reusable custom header.
 

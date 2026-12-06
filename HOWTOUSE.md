@@ -1,260 +1,90 @@
-# ToroidAMP — How to Use
+# ToroidAMP — User Guide
 
-*It really warps the toroid's ass!*
+This guide covers the current Windows 1.0.0rc1 preparation build and the supported source workflow. The candidate has not been publicly released; no installer or public binary download is available.
 
-ToroidAMP is a compact, musically reactive audio player with a built-in
-demoscene visualizer engine and a live GLSL shader authoring lab. This
-guide assumes you've just downloaded/extracted it and want to play music
-and make it look ridiculous.
+## 1. Start the application
 
-## 1. Getting Started
+### From source
 
-- Extract the ToroidAMP folder anywhere you like (Desktop, a portable
-  drive, wherever) — it doesn't need to be installed.
-- Run `ToroidAMP.exe`. No Python install, no extra setup.
-- On first launch there's no music loaded yet and no saved settings —
-  ToroidAMP creates its own settings file automatically at
-  `%LOCALAPPDATA%\ToroidAMP\` (see §11).
+Install Python 3.11 or newer, open a terminal in the repository, then run:
 
-## 2. Loading Music
+    python -m pip install -e .
+    python -m toroidamp
 
-**Conventional formats**: MP3, WAV, OGG, FLAC.
-**Tracker formats**: MOD, XM, IT, S3M (classic tracker modules).
+### From a complete ONEDIR folder
 
-Add files via the playlist panel, or drop files directly onto the
-window. Playlists can be saved and reloaded as M3U/M3U8.
+If you have been given a validation or distribution ONEDIR folder, run `ToroidAMP.exe` from inside it. Keep the executable and its supporting files together; this is a portable folder, not an installer. There is no public Windows 1.0.0rc1 package yet.
 
-Standard multi-selection works in the playlist: Ctrl+click to add/remove
-individual tracks, Shift+click to select a range, then Delete/Backspace or
-the -DEL button removes every selected track in one action.
+On Linux, if startup reports that Qt cannot load the `xcb` platform plugin, install `libxcb-cursor0` from your distribution and retry.
 
-## 3. Playback Controls
+## 2. First launch
 
-Play/Pause, Stop, Previous/Next, a seek bar, and a volume slider — all
-in the main transport row. A short crossfade smooths track changes by
-default (toggleable).
+The player opens without automatically starting music. The optional startup welcome uses the bundled OGG recording. To disable or enable it for the next application start, open the tray context menu and choose **Preferences…**, then toggle **Play welcome announcement**.
 
-## 4. Interface Modes
+## 3. Music and playlists
 
-- **NORMAL** — the full-size player window.
-- **MINI** — a compact, always-on-top-friendly scale for when you want
-  ToroidAMP out of the way.
-- **RETINA** — fullscreen, GPU-visualizer-only mode (see §6).
+In the Playlist panel:
 
-Switch between them from the mode controls in the player chrome.
+- **+ADD** opens the file picker. You can also drop supported files onto the playlist.
+- Double-click a row to play it. Right-click a track for **Play**, **Play Next**, **Open File Location**, or **Remove from Playlist**. Open File Location is available on Windows.
+- **-DEL** removes selected playlist entries; **CLR** clears the playlist. These actions do not delete audio files from disk.
+- **SHF** toggles shuffle and **REP** toggles repeat.
+- **M3U** opens the playlist load/save actions. ToroidAMP reads M3U and saves M3U8 playlists.
+- Use the search button or **Ctrl+F** to filter the visible playlist. **Esc** clears the search.
 
-## 5. Visualizers
+Play Next adds a temporary request after the current track. Multiple requests play in the order they were added. The queue is not saved when ToroidAMP closes.
 
-ToroidAMP cycles through several built-in visualizers — some run on the
-CPU, some on the GPU. Cycling works the same way regardless of which
-kind is currently active. Every visualizer reacts to whatever's
-playing — bass, mids, treble, and beat all visibly drive the motion.
+Supported formats are MP3, WAV, OGG/Vorbis, FLAC, MOD, XM, S3M, and IT. Seeking and metadata details can vary by format.
 
-## 6. RETINA / GPU Visualizers
+## 4. Playback
 
-ToroidAMP's official GPU-accelerated visualizers (Toroid Identity, Cyber
-Bloom, Audio Reactive Reference) render directly in the main window, right
-alongside the CPU ones — cycle through them the same way. RETINA is the
-fullscreen presentation of the same official visualizers, plus the one
-place you can load a GLSL shader of your own (yours, or one you found
-online — see §7). Both need a GPU with OpenGL 3.3 Core support; the rest
-of the player works fine without one.
+The main player provides Play/Pause, Stop, Previous/Next, a seek bar, and volume. Playlist shuffle and repeat are controlled in the Playlist panel. Playback continues when the player is minimized to the system tray.
 
-Each official visualizer is a small self-contained demo of a different way
-ToroidAMP can make a shader musically reactive.
+## 5. Preferences
 
-## 7. Shader LAB
+Right-click the system tray icon and choose **Preferences…**. Persistent choices are saved in the application session; the sleep timer lasts only for the current run:
 
-LAB is where you load, tune, and author GLSL shaders live, without
-restarting anything.
+- **Play welcome announcement** controls the next startup only. It does not synthesize speech or start music.
+- **Preferred output device** saves the requested output. If playback is active, the change remains pending until playback stops; the next audio stream uses the selected route. If that device is unavailable or incompatible, ToroidAMP falls back to System Default and reports the status in Preferences.
+- **RETINA MELT — Display** selects where RETINA opens next time. Changing it does not move an already visible fullscreen window.
+- **Stop playback automatically** starts a session-only sleep timer. Choose 15, 30, 60, or 90 minutes and enable the checkbox. Disable it to cancel. Expiration stops music; it does not close ToroidAMP or shut down the computer. The countdown continues while playback is paused.
 
-- **LOAD** an external `.frag` file (yours, or one you found online).
-- ToroidAMP automatically discovers any tunable parameters the shader
-  exposes — explicit ones the author declared, *and* some it can safely
-  find on its own (see the note on `[CONST]`/`[AUTO PARAM]` below).
-- Each discovered parameter gets a **BASE** slider — drag it, the shader
-  changes immediately.
-- Each parameter can also be bound to a live **AUDIO** source (bass,
-  mids, treble, RMS, peak, beat, strong beat) with an **AMOUNT** slider
-  controlling how strongly that source pushes the value away from BASE.
-- Press **R** to hot-reload the shader straight from disk after editing
-  it in a text editor — your BASE values and AUDIO bindings survive the
-  reload where possible.
-- If a shader fails to compile, LAB tells you why and keeps whatever was
-  working before — it never leaves you looking at a broken screen.
-- **AUTO REACT** is a separate, simpler toggle for external shaders that
-  don't expose their own tunable parameters: it applies a generic,
-  presentation-level audio reaction on top of the shader as-is.
+Preferences can also show the current output route and any pending change or fallback.
 
-**About the `[CONST]` and `[AUTO PARAM]` badges**: some parameter cards
-show one of these labels next to the name. It just means ToroidAMP found
-that control automatically (a constant the shader author hard-coded, or
-a literal value used directly in an expression) rather than the shader
-explicitly declaring it as a tunable parameter. Functionally it behaves
-exactly like any other parameter — drag it, bind it, whatever you like.
+## 6. Equalizer
 
-## 8. MUSICALIZE
+In Normal mode, open the panel with the **EQ** button. Choose Flat, Rock, Electronic, Vocal, or Bass Boost; adjust the ten bands or preamp; or toggle **Bypass**.
 
-Loaded an external shader and don't want to hand-tune five sliders
-before it reacts to anything? Press **MUSICALIZE**.
+Changes apply during playback. Editing a band or preamp, or selecting a non-Flat preset, automatically turns Bypass off so the change can be heard. Selecting Flat sets the bands and preamp to zero while preserving the current Bypass state. **Reset Flat** restores the neutral curve and turns Bypass on. Closing the panel preserves the settings.
 
-- It picks a small, bounded set of the shader's parameters and assigns
-  each one a conservative audio binding automatically — enough to give
-  an arbitrary shader a musically reactive first pass without you doing
-  anything.
-- Every card MUSICALIZE touches gets an **`[AUTO]`** tag next to its
-  AUDIO source, so you always know which bindings were generated versus
-  set by hand.
-- The deviations MUSICALIZE creates are deliberately small (roughly
-  5–15%) — it's meant to be a tasteful starting point, not a dramatic
-  transformation. Not every shader lights up equally; some just don't
-  have much to work with, and that's expected, not a bug.
-- **Manually adjust anything MUSICALIZE generated** — the moment you
-  touch its AUDIO source or AMOUNT yourself, it stops being `[AUTO]` and
-  becomes your own setting.
-- **CLEAR AUTO** removes only the still-`[AUTO]`-tagged bindings,
-  leaving anything you've manually configured completely untouched.
-  Parameters with no binding just sit at BASE.
+## 7. Player modes, visualizers, and themes
 
-## 9. Themes
+- **Normal** is the full player and module layout.
+- **Mini** is the compact player strip. Use its Normal control to return.
+- **RETINA MELT** opens the fullscreen visualizer. Exit with its on-screen exit control, **Esc**, or **F11**.
 
-ToroidAMP ships with **DEFAULT** and **CYBER YELLOW** themes. Switch
-between them live from the theme control — no restart needed. Your
-choice is remembered for next time.
+Cycle through the available visualizers using the player's visualizer control. GPU visualizers require OpenGL 3.3 Core support; CPU visualizers remain available without that GPU capability.
 
-## 10. System Tray
+Use the theme control in the player to switch between **Default** and **Cyber Yellow**.
 
-Minimizing ToroidAMP sends it to the system tray rather than closing it,
-so playback keeps going in the background. Click the tray icon to
-restore the window; use its menu (or the window's own close control) to
-actually quit.
+## 8. History and system tray
 
-## 11. Files Created by ToroidAMP
+Right-click the tray icon and choose **History** to view recent playback. History is session-only, shows the latest 50 tracks, and is cleared when the application closes. It does not change the playlist.
 
-Everything ToroidAMP writes lives under:
+Left-clicking the tray icon restores the player. Its context menu also offers transport controls, **Preferences…**, **History**, and **Exit ToroidAMP**. Exit closes the application; minimizing hides it while playback continues.
 
-```
-%LOCALAPPDATA%\ToroidAMP\
-    session.json     - your window layout, volume, theme, playlist
-    logs\toroidamp.log  - a rotating diagnostic log (a few MB max)
-    shaders\         - default location for LAB's LOAD/SAVE dialogs
-                        (your own shaders and saved presets — the
-                        official bundled shaders are separate and
-                        always available regardless of this folder)
-```
+## 9. Files and troubleshooting
 
-Nothing is ever written inside the ToroidAMP folder itself, so you can
-run it from a read-only location, a USB stick, or wherever you like.
+ToroidAMP stores its session and logs in the operating system's application configuration directory:
 
-## 12. Troubleshooting
+- Windows: `%LOCALAPPDATA%\ToroidAMP\`
+- Linux: typically `~/.config/ToroidAMP/`
 
-- **ToroidAMP doesn't launch at all**: check
-  `%LOCALAPPDATA%\ToroidAMP\logs\toroidamp.log` for the last thing it
-  logged before stopping — this is almost always the fastest way to see
-  what went wrong.
-- **No sound**: confirm Windows has a default playback device selected
-  and it isn't muted; ToroidAMP uses whatever device is currently
-  default in Windows.
-- **A tracker file (MOD/XM/IT/S3M) won't load**: the log will say
-  clearly whether the file itself is the problem or the native tracker
-  library couldn't be found — either way playback of everything else is
-  unaffected.
-- **RETINA / GPU visualizers won't open or show nothing**: this usually
-  means the GPU/driver on the current machine doesn't support OpenGL 3.3
-  Core. The rest of the player (playback, CPU visualizers, playlist)
-  works fine regardless.
-- **An external shader won't compile in LAB**: the LAB diagnostic line
-  shows the compiler's own error message, and the previously-working
-  shader stays active — nothing is left broken.
-- **Something else looks wrong**: `toroidamp.log` (§11) is always the
-  first place to look.
+`session.json` stores preferences and session state. `logs/toroidamp.log` contains startup and runtime diagnostics.
 
----
+- **No sound:** check the Windows/Linux output device and volume. Review the output status in Preferences; a saved output change may be pending until playback stops. Try System Default if the selected device is unavailable.
+- **A tracker file fails to load:** check `logs/toroidamp.log` for a file or decoder error.
+- **RETINA or a GPU visualizer does not render:** check for OpenGL 3.3 Core support and current graphics drivers. Try a CPU visualizer for playback without GPU rendering.
+- **ToroidAMP fails during startup:** inspect `logs/toroidamp.log` for the latest diagnostic.
 
-## Validation / Self-Test Checklist
-
-A practical checklist for "I changed something — what should I manually
-verify?" Not a dump of the automated test suite (that's a separate,
-much longer thing — see *Developer Validation* below) — just the human
-checks that actually catch real regressions.
-
-### Basic Playback Test
-- Load an MP3. Play, pause, seek, stop.
-- Next/Previous through a small playlist.
-
-### Tracker Test
-- Load a real MOD, then a real XM. Confirm both play.
-- Load a real IT and, if you have one, a real S3M.
-- Seek within a tracker file — expect it to land *near* the requested
-  time, not exactly on it (this is normal, see §12/CHANGELOG).
-- Switch from a tracker file back to an MP3 and confirm conventional
-  playback still works normally.
-
-### Reactivity Test
-- Play an MP3 with a clearly reactive visualizer active — confirm bass/
-  mids/treble/beat are all visibly driving it.
-- Switch to a tracker file with the *same* visualizer — confirm it's
-  still visibly alive (exact parity with the MP3 case isn't expected,
-  but it shouldn't look "dead" or wildly over/under-scaled).
-
-### RETINA Test
-- Enter RETINA, cycle through the official GPU visualizers, exit back to
-  NORMAL/MINI.
-
-### Shader LAB Parameter Test
-- Load a shader with known discoverable parameters.
-- Move a BASE slider — confirm a visible change.
-- Bind one parameter to BASS, adjust AMOUNT — confirm visible, bounded
-  modulation.
-- Hot-reload (R) — confirm your BASE/AUDIO settings survived.
-
-### MUSICALIZE Test
-- Load a compatible shader, press MUSICALIZE.
-- Confirm `[AUTO]`-tagged cards appear and play music to confirm they
-  visibly, if subtly, react.
-- Press CLEAR AUTO — confirm those parameters return to BASE.
-
-### External Shader Test
-- Load an arbitrary `.frag` file you didn't write for ToroidAMP.
-- Observe whether any `[CONST]`/`[AUTO PARAM]` controls were discovered
-  automatically (not every shader will have any — that's expected).
-- Deliberately load a shader with a syntax error — confirm the
-  previously-working shader keeps rendering rather than breaking.
-
-### Theme Test
-- Cycle DEFAULT ↔ CYBER YELLOW — confirm both fully render (fonts,
-  images, colors) with no missing-asset glitches.
-
-### Frozen Build Test (if testing a packaged `ToroidAMP.exe`)
-- Launch it directly, with no source checkout or Python install present.
-- Launch it with the current directory set somewhere unrelated.
-- Copy the whole folder somewhere else and launch it from there — same
-  behavior expected.
-- Confirm `%LOCALAPPDATA%\ToroidAMP\` gets a fresh `session.json` and a
-  `logs\toroidamp.log` on first run.
-
----
-
-## Developer Validation
-
-For contributors working on the source checkout, the project's automated
-test suite is run per-file (running the entire suite in one process can
-trigger an unrelated native GL resource-accumulation artifact in this
-environment — not a logic bug):
-
-```bash
-python -m pytest tests/test_<name>.py -q
-```
-
-Repository test/build configuration lives in `pyproject.toml`
-(`[project.optional-dependencies] test = ["pytest>=8.0"]`,
-`build = ["pyinstaller>=6.10"]`). Packaging is reproduced with:
-
-```bash
-pyinstaller packaging/toroidamp.spec --noconfirm
-```
-
-This section deliberately stays short — the *Validation / Self-Test
-Checklist* above is the primary reference for confirming a change
-actually works; the automated suite is a development-time safety net,
-not user-facing documentation.
+For more project details, see the [README](README.md), [architecture](docs/ARCHITECTURE.md), and [scope](docs/SCOPE.md).
