@@ -67,7 +67,7 @@ V1 also targets classic tracker-module formats:
 * S3M.
 * IT.
 
-The exact decoder/backend strategy remains an architectural decision and is not defined by this scope document.
+The implemented backend contracts are recorded in [ARCHITECTURE.md](ARCHITECTURE.md) §23: conventional audio uses `soundfile`/libsndfile, while tracker modules use the native `libxmp` decoder. This scope defines target formats and user-facing behavior; backend decisions remain in the architecture document.
 
 Support means reliable playback through ToroidAMP's normal playback workflow.
 

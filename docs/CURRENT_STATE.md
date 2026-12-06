@@ -28,7 +28,7 @@ Current architectural truth belongs in `ARCHITECTURE.md`.
 
 **Project:** ToroidAMP
 **Stage:** Windows 1.0 RC1 preparation (`1.0.0rc1`; not published)
-**Current Phase:** Windows 1.0 RC1 preparation — VERSION-002 CLOSED
+**Current Phase:** Windows 1.0 RC1 preparation — operational documentation reconciled
   - DSP-002A — Equalizer Filter Processor Probe: CLOSED / AUTOMATED PASS / REVIEW PASS
   - DSP-002B — Playback Integration I: CLOSED / AUTOMATED PASS / MANUAL PASS / REVIEW PASS
   - DSP-002C — Equalizer UI, Presets & Persistence: CLOSED / AUTOMATED PASS / MANUAL PASS / REVIEW PASS
@@ -66,6 +66,7 @@ Current architectural truth belongs in `ARCHITECTURE.md`.
 **VERSION-002:** Internal Version Alignment / RC1 — **CLOSED / AUTOMATED PASS / MANUAL PASS / REVIEW PASS**. The canonical package version is `1.0.0rc1`; runtime version reporting and startup logging resolve from that source. Metal confirmed the startup log reports `1.0.0rc1` and the Normal interface shows `v1.0`. Windows 1.0 remains unpublished; RC1 preparation continues.
 **Version utility compatibility:** `tools/bump_version.py` prerelease support is **DEFERRED** and is not a blocker for RC1. The approved promotion to `1.0.0` will use a direct, controlled change to the canonical version in `pyproject.toml`.
 **DOCS-001A:** Public README & User Guide — **CLOSED / MANUAL PASS / REVIEW PASS**. README and HOWTOUSE describe the Windows `1.0.0rc1` preparation state, verified workflows, source/ONEDIR execution boundaries, and supported-platform limitations. Metal approved the editorial content and the independent documentation review passed.
+**DOCS-001B:** Operational Documentation Reconciliation — **CLOSED / MANUAL PASS / REVIEW PASS**. Scope and current-state headings distinguish established backends and historical release/planning snapshots from the current RC1 status; the independent review confirmed consistency with architecture and changelog records.
 
 **EQ-UI-POLISH — Compact Layout, Contrast & Shared Window Chrome — PROPOSED / DEFERRED (post-Windows 1.0; no implementation authorized).** Proposed work includes reducing panel dimensions and slider travel, tightening margins, consistent cyan/magenta use, and evaluating a reusable custom header.
 
@@ -383,7 +384,7 @@ The following decisions currently block or influence implementation architecture
 
 ---
 
-## 12. Current Work
+## 12. Completed Work — Production Cut 2
 
 **Production Cut 2 — Desktop Lifecycle & Session Persistence**
 STATUS: CLOSED
@@ -400,8 +401,13 @@ Implemented production desktop lifecycle:
 
 ## 13. Next Cut
 
-### Production Cut 3 — Visualizer Expansion & Demoscene Effects
-STATUS: ACTIVE
+**Current next step:** No new implementation or release-publication cut is authorized. Continue Windows 1.0 RC1 preparation only under a newly authorized cut.
+
+### Historical Plan — Production Cut 3 — Visualizer Expansion & Demoscene Effects
+
+The following status labels and pending gates are retained from an earlier planning record. They are historical, not current project status; consult §2 and `CHANGELOG.md` for current outcomes.
+
+Historical status at that time: ACTIVE.
 
 Completed promotion & polish:
 * **VIS-001**: Deep Field & ToroidAMP Floor promoted to production. (CLOSED)
@@ -467,7 +473,7 @@ At the end of every significant development cut:
 
 ---
 
-## 15. Current Snapshot
+## 15. Historical Release Snapshot — v0.669
 
 The snapshot below is historical v0.669 release-gate context, retained for audit traceability. The current RC1 status is recorded above.
 
@@ -520,7 +526,7 @@ BASELINE-REPAIR-001..006 — Test/doc reconciliation     IMPLEMENTED / REVIEW PA
   - Batch closure: CLOSED / COMMITTED (93db09d)
   - Release publication: NOT AUTHORIZED
 
-Next: continue RC1 preparation only under the next explicitly authorized cut. Windows 1.0 publication remains NOT AUTHORIZED.
+Historical next-step note from that snapshot: continue only under a later explicitly authorized Windows 1.0 cut; publication was not authorized.
 ```
 
 
