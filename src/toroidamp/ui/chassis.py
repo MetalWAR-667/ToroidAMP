@@ -11,7 +11,6 @@ from PySide6.QtGui import QMouseEvent, QDragEnterEvent, QDropEvent, QCloseEvent,
 from .neon import NeonState
 from .marquee import MarqueeLabel
 from .theme import ThemeManager, ThemeDefinition, disconnect_theme_listener
-from .. import __version__
 from ..branding import resolve_branding_icon
 
 
@@ -547,11 +546,11 @@ class UnifiedChassis(QWidget):
         self.normal_wordmark_lbl.hide()
         h_layout.addWidget(self.normal_wordmark_lbl)
 
-        self.normal_id_lbl = QLabel(f"TOROIDAMP // v{__version__}", hdr)
+        self.normal_id_lbl = QLabel("TOROIDAMP // v1.0", hdr)
         self.normal_id_lbl.setObjectName("normalIdentity")
         h_layout.addWidget(self.normal_id_lbl)
 
-        self.normal_version_lbl = QLabel(f"v{__version__}", hdr)
+        self.normal_version_lbl = QLabel("v1.0", hdr)
         self.normal_version_lbl.setObjectName("normalVersion")
         self.normal_version_lbl.hide()
         h_layout.addWidget(self.normal_version_lbl)

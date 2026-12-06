@@ -285,12 +285,15 @@ class TestTheme001Foundation(unittest.TestCase):
         self.assertTrue(chassis.normal_id_lbl.isVisible())
         self.assertFalse(chassis.normal_wordmark_lbl.isVisible())
         self.assertFalse(chassis.normal_version_lbl.isVisible())
+        self.assertEqual(chassis.normal_id_lbl.text(), "TOROIDAMP // v1.0")
+        self.assertEqual(chassis.normal_version_lbl.text(), "v1.0")
 
         # In CYBER YELLOW, wordmark image and version label are visible; plain text is hidden
         self.theme_manager.set_theme("cyber_yellow")
         self.assertFalse(chassis.normal_id_lbl.isVisible())
         self.assertTrue(chassis.normal_wordmark_lbl.isVisible())
         self.assertTrue(chassis.normal_version_lbl.isVisible())
+        self.assertEqual(chassis.normal_version_lbl.text(), "v1.0")
         self.assertIsNotNone(chassis.normal_wordmark_lbl.pixmap())
         self.assertFalse(chassis.normal_wordmark_lbl.pixmap().isNull())
         self.assertEqual(chassis.normal_wordmark_lbl.pixmap().height(), 42)
