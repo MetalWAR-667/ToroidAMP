@@ -336,18 +336,28 @@ class EqualizerDialog(QDialog):
         preset_id = identify_preset(settings.band_gains_db, settings.preamp_db)
         self._set_settings(settings, preset_id, notify=True)
 
+    def _commit_adjustment(self, settings: EqualizerSettings) -> None:
+        """A direct EQ edit activates processing so its new value is audible live."""
+        if settings.bypass:
+            settings = EqualizerSettings(
+                settings.band_gains_db,
+                settings.preamp_db,
+                False,
+            )
+        self._commit(settings)
+
     def _on_band_changed(self, band: int, value: int) -> None:
         gains = list(self._settings.band_gains_db)
         gains[band] = value / 10.0
         self._band_value_labels[band].setText(f"{gains[band]:+.1f}")
-        self._commit(
+        self._commit_adjustment(
             EqualizerSettings(tuple(gains), self._settings.preamp_db, self._settings.bypass)
         )
 
     def _on_preamp_changed(self, value: int) -> None:
         preamp = value / 10.0
         self.preamp_value_label.setText(f"{preamp:+.1f} dB")
-        self._commit(
+        self._commit_adjustment(
             EqualizerSettings(self._settings.band_gains_db, preamp, self._settings.bypass)
         )
 
@@ -361,13 +371,17 @@ class EqualizerDialog(QDialog):
         preset = EQUALIZER_PRESETS.get(preset_id)
         if preset is None:
             return
-        self._commit(
-            EqualizerSettings(
-                preset.band_gains_db,
-                preset.preamp_db,
-                self._settings.bypass,
-            )
+        settings = EqualizerSettings(
+            preset.band_gains_db,
+            preset.preamp_db,
+            self._settings.bypass,
         )
+        # Flat is neutral either way, so preserve the user's explicit bypass
+        # state. Non-flat presets must activate processing to be audible.
+        if preset_id == "flat":
+            self._commit(settings)
+        else:
+            self._commit_adjustment(settings)
 
     def _on_reset_clicked(self) -> None:
         self._settings = EqualizerSettings()
