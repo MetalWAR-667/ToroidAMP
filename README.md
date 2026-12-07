@@ -8,7 +8,9 @@ ToroidAMP combines a compact desktop player, playlists, classic tracker modules,
 
 ## Windows 1.0.0rc1 status
 
-`1.0.0rc1` is the internal package version now being prepared for Windows RC1. The Normal player displays `v1.0`; that visual label is not the package version. Windows 1.0.0rc1 has not been published, and there is no public installer or download yet.
+ToroidAMP 1.0 RC1 is available as an experimental [GitHub Pre-release](https://github.com/MetalWAR-667/ToroidAMP/releases/tag/1.0RC1). Download [`ToroidAMP-setup.zip`](https://github.com/MetalWAR-667/ToroidAMP/releases/download/1.0RC1/ToroidAMP-setup.zip). The ZIP contains the complete MetalWar installer folder; extract it before running the installer.
+
+The internal package version is `1.0.0rc1`, while the Normal player displays `v1.0`. RC1 is experimental and is not the stable Windows 1.0 release.
 
 ## What it does
 
@@ -23,7 +25,7 @@ Music does not autoplay at startup. The optional welcome announcement is a bundl
 
 ## Platforms and requirements
 
-- **Windows:** current 1.0.0rc1 preparation and validation target.
+- **Windows:** experimental 1.0.0rc1 Pre-release available; Windows 1.0 final is not released.
 - **Linux:** supported code path with earlier validated builds; parity for changes after v0.667 is deferred.
 - **macOS:** not currently a supported or validated platform.
 
@@ -40,7 +42,7 @@ On Debian/Ubuntu, if Qt reports that the `xcb` platform plugin cannot load, inst
 
 ## Packaged builds
 
-The project uses a portable PyInstaller ONEDIR layout: the executable needs its supporting folder contents. No Windows 1.0.0rc1 ONEDIR download or installer is published yet. If you have been provided a complete validation ONEDIR, launch `ToroidAMP.exe` from that folder and keep the folder contents together.
+The public Windows RC1 download is the [MetalWar installer ZIP](https://github.com/MetalWAR-667/ToroidAMP/releases/download/1.0RC1/ToroidAMP-setup.zip). Extract the complete ZIP before launching its installer. The installed application uses a portable PyInstaller ONEDIR layout, so keep `ToroidAMP.exe` and its supporting folder contents together.
 
 ## Documentation
 
@@ -51,4 +53,4 @@ The project uses a portable PyInstaller ONEDIR layout: the executable needs its 
 - [Architecture](docs/ARCHITECTURE.md)
 - [Product scope](docs/SCOPE.md)
 
-Windows 1.0.0rc1 remains a candidate in preparation, not a published release.
+`1.0.0rc1` is the internal package version; `v1.0` is the Normal player label. This experimental Pre-release does not mean that stable Windows 1.0 has been released.
