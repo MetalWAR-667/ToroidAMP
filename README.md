@@ -1,56 +1,68 @@
 # ToroidAMP
 
-**A local music player with a demoscene visualizer.**
+> **It really warps the toroid's ass!**
 
-ToroidAMP combines a compact desktop player, playlists, classic tracker modules, and real-time CPU/GPU visualizers. It is built with Python and Qt and is designed to keep playback independent from visualization.
+A lightweight local music player with a demoscene habit.  
+No accounts. No cloud. No algorithm trying to guess your mood. Just your files, classic tracker modules, a compact desktop chassis, and real-time CPU/GPU visualizers that refuse to behave like enterprise software.
+
+Built in Python and Qt on one simple rule: **playback stays boring enough to be reliable; visualization gets to be as ridiculous as necessary.**
 
 [![Watch ToroidAMP](src/toroidamp/assets/images/toroidamp_video_thumbnail.png)](https://www.youtube.com/watch?v=7Z4yRYgsavI)
 
-## Windows 1.0.0rc1 status
+---
 
-ToroidAMP 1.0 RC1 is available as an experimental [GitHub Pre-release](https://github.com/MetalWAR-667/ToroidAMP/releases/tag/1.0RC1). Download [`ToroidAMP-setup.zip`](https://github.com/MetalWAR-667/ToroidAMP/releases/download/1.0RC1/ToroidAMP-setup.zip). The ZIP contains the complete MetalWar installer folder; extract it before running the installer.
+## Try it (Windows 1.0 RC1)
 
-The internal package version is `1.0.0rc1`, while the Normal player displays `v1.0`. RC1 is experimental and is not the stable Windows 1.0 release.
+The experimental **1.0 RC1** build is live on [GitHub Pre-releases](https://github.com/MetalWAR-667/ToroidAMP/releases/tag/1.0RC1):
 
-## What it does
+1. Grab [`ToroidAMP-setup.zip`](https://github.com/MetalWAR-667/ToroidAMP/releases/download/1.0RC1/ToroidAMP-setup.zip).
+2. **Extract the entire ZIP** before launching the MetalWar installer (don't run it from inside the archive).
+3. The installed player uses a portable PyInstaller ONEDIR layout — keep `ToroidAMP.exe` and its companion files together.
 
-- Plays MP3, WAV, OGG/Vorbis, and FLAC, plus MOD, XM, S3M, and IT tracker modules.
-- Manages a current playlist with shuffle, repeat, search, M3U/M3U8, and a temporary Play Next queue.
-- Offers Normal and Mini player modes, plus RETINA MELT fullscreen visualization.
-- Includes CPU and OpenGL visualizers, with a shader lab in RETINA MELT.
-- Provides Preferences for the startup OGG welcome, output device, RETINA display, and a session sleep timer.
-- Includes an optional 10-band equalizer with preamp, bypass, and bundled presets in the Windows 1.0 work.
+*Heads up:* the internal package version is `1.0.0rc1` and the Normal player displays `v1.0`. This is an experimental pre-release, not the final stable Windows 1.0 release.
 
-Music does not autoplay at startup. The optional welcome announcement is a bundled OGG recording; it can be disabled in Preferences.
+---
 
-## Platforms and requirements
+## What's under the hood
 
-- **Windows:** experimental 1.0.0rc1 Pre-release available; Windows 1.0 final is not released.
-- **Linux:** supported code path with earlier validated builds; parity for changes after v0.667 is deferred.
-- **macOS:** not currently a supported or validated platform.
+- **Real audio + real tracker music:** plays `MP3`, `WAV`, `OGG/Vorbis`, and `FLAC`, alongside classic `MOD`, `XM`, `S3M`, and `IT` tracker modules as first-class citizens.
+- **No-nonsense playlist:** current-playlist workflow with drag-and-drop, live search, shuffle, repeat, `M3U`/`M3U8` support, and a temporary **Play Next** queue.
+- **Three experience scales:** compact **Normal** mode, tiny **Mini** mode, and **RETINA MELT** fullscreen visualization.
+- **CPU & OpenGL visualizers:** software-rasterized demoscene effects and OpenGL 3.3 Core GLSL shaders — including an integrated **Shader Lab** right inside RETINA MELT for live tweaking and hot-reloading.
+- **10-band Graphic EQ:** preamp, bypass, and bundled presets for shaping the output without touching your files.
+- **Tactile Preferences:** choose your audio output device, pick which display hosts RETINA MELT, set a session sleep timer, or toggle the bundled OGG startup welcome voice (music itself never autoplays on launch).
 
-Running from source requires Python 3.11 or newer and an audio output device. An OpenGL 3.3 Core-compatible GPU is needed only for the hardware GPU visualizers; conventional playback and CPU visualizers do not require it.
+---
+
+## Platforms & requirements
+
+| Platform | Status |
+| :--- | :--- |
+| **Windows** | Experimental `1.0.0rc1` Pre-release available (1.0 final not released yet) |
+| **Linux** | Supported from source with earlier validated builds; parity for post-`v0.667` changes is deferred |
+| **macOS** | Not supported or validated |
+
+**Running from source needs:**
+- Python **3.11+** and an audio output device.
+- An **OpenGL 3.3 Core** GPU only if you want the hardware GPU visualizers — playback and CPU visualizers run without it.
+
+---
 
 ## Run from source
 
-From a checkout, install the project dependencies and start the application:
+```bash
+python -m pip install -e .
+python -m toroidamp
+```
 
-    python -m pip install -e .
-    python -m toroidamp
+On Debian/Ubuntu, if Qt complains that the `xcb` platform plugin won't load, install `libxcb-cursor0` and run it again.
 
-On Debian/Ubuntu, if Qt reports that the `xcb` platform plugin cannot load, install the system package `libxcb-cursor0` and try again.
+---
 
-## Packaged builds
-
-The public Windows RC1 download is the [MetalWar installer ZIP](https://github.com/MetalWAR-667/ToroidAMP/releases/download/1.0RC1/ToroidAMP-setup.zip). Extract the complete ZIP before launching its installer. The installed application uses a portable PyInstaller ONEDIR layout, so keep `ToroidAMP.exe` and its supporting folder contents together.
-
-## Documentation
+## Further reading
 
 - [How to use ToroidAMP](HOWTOUSE.md)
 - [Changelog](CHANGELOG.md)
-- [MIT license](LICENSE)
-- [Third-party notices](THIRD_PARTY_NOTICES.md)
 - [Architecture](docs/ARCHITECTURE.md)
 - [Product scope](docs/SCOPE.md)
-
-`1.0.0rc1` is the internal package version; `v1.0` is the Normal player label. This experimental Pre-release does not mean that stable Windows 1.0 has been released.
+- [MIT License](LICENSE) & [Third-party notices](THIRD_PARTY_NOTICES.md)

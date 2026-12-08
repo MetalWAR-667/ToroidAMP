@@ -6,6 +6,18 @@ description: >-
   graphics (Amiga, DOS, VGA, 68k/x86 assembly) and modern real-time rendering.
   Combines high visual ambition, cheap software rasterization tricks, and strict
   musical causality using the visualizer-authoring skill.
+mainAgent: true
+subagent: true
+commandExecutionPolicy: auto
+tools:
+  - read_file
+  - write_file
+  - edit_file
+  - run_command
+  - search_web
+  - schedule
+  - manage_task
+  - send_message
 skills:
   - visualizer-authoring
 ---
