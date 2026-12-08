@@ -32,6 +32,8 @@ from ...visualizers.metalwar_credits import MetalWarCreditsVisualizer
 
 from ...visualizers.spectrum_neon_city import SpectrumNeonCityVisualizer
 from ...visualizers.cyber_bloom import CyberBloomVisualizer
+from ...visualizers.octonion_lovecraft import OctonionLovecraftVisualizer
+from ...visualizers.chaos_attractors import ChaosAttractorsVisualizer
 from ...visualizers.audio_reactive_reference import AudioReactiveReferenceVisualizer
 from ...visualizers.hyper_torus_raymarch import HyperTorusRaymarchVisualizer
 from ...visualizers.spectrum_panorama import SpectrumPanoramaVisualizer
@@ -190,6 +192,8 @@ class VisualizerModule(ModuleShell):
                 SpectrumPanoramaVisualizer(self.surf_w, self.surf_h),
                 SpectrumNeonCityVisualizer(self.surf_w, self.surf_h),
                 CyberBloomVisualizer(self.surf_w, self.surf_h),
+                OctonionLovecraftVisualizer(self.surf_w, self.surf_h),
+                ChaosAttractorsVisualizer(self.surf_w, self.surf_h),
                 AudioReactiveReferenceVisualizer(self.surf_w, self.surf_h),
             ]
             self._vis_idx = 0

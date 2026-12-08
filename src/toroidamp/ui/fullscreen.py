@@ -55,6 +55,8 @@ from ..visualizers.cyber_bloom import CyberBloomVisualizer
 from ..visualizers.hyper_torus_raymarch import HyperTorusRaymarchVisualizer
 from ..visualizers.spectrum_panorama import SpectrumPanoramaVisualizer
 from ..visualizers.spectrum_neon_city import SpectrumNeonCityVisualizer
+from ..visualizers.octonion_lovecraft import OctonionLovecraftVisualizer
+from ..visualizers.chaos_attractors import ChaosAttractorsVisualizer
 from .chassis import SeekSlider
 from .marquee import MarqueeLabel
 from .theme import ThemeManager, ThemeDefinition, disconnect_theme_listener
@@ -587,6 +589,8 @@ class RetinaMeltWindow(QWidget):
             SpectrumPanoramaVisualizer(self.surf_w, self.surf_h),
             SpectrumNeonCityVisualizer(self.surf_w, self.surf_h),
             CyberBloomVisualizer(self.surf_w, self.surf_h),
+            OctonionLovecraftVisualizer(self.surf_w, self.surf_h),
+            ChaosAttractorsVisualizer(self.surf_w, self.surf_h),
             AudioReactiveReferenceVisualizer(self.surf_w, self.surf_h),
         ]
         self.vis_idx = 0

@@ -38,6 +38,7 @@ class ShaderMetadata:
     parameters: Dict[str, ShaderParameter] = field(default_factory=dict)
     uses_texture: bool = False
     adapted_source: Optional[str] = None  # GPU-AUDIO-006B: post-transformation, pre-wrap source, for diagnostics only
+    texture_paths: Dict[int, str] = field(default_factory=dict)
 
 
 VERTEX_SHADER_SOURCE = """#version 330 core
@@ -75,9 +76,12 @@ uniform float taWaveform[128];
 uniform float taBpm;
 uniform float taBeatPhase;
 uniform float taBarPhase;
+uniform int taBeatCount;
+uniform float taBeatPulse;
 
-// Packaged Official Texture Sampler
+// Packaged Official Texture Samplers
 uniform sampler2D taTexture0;
+uniform sampler2D taTexture1;
 """
 
 SHADERTOY_WRAPPER_PREFIX = """#version 330 core
@@ -106,9 +110,12 @@ uniform float taWaveform[128];
 uniform float taBpm;
 uniform float taBeatPhase;
 uniform float taBarPhase;
+uniform int taBeatCount;
+uniform float taBeatPulse;
 
-// Packaged Official Texture Sampler
+// Packaged Official Texture Samplers
 uniform sampler2D taTexture0;
+uniform sampler2D taTexture1;
 
 // Generic Auto React Presentation Layer
 uniform int taAutoReact;
@@ -896,6 +903,23 @@ def parse_shader_parameters(source_code: str) -> Dict[str, ShaderParameter]:
     return params
 
 
+SHADER_TEXTURE_DIRECTIVE_RE = re.compile(
+    r"^\s*//\s*\[texture([01])\]\s*(.+?)\s*$",
+    re.MULTILINE,
+)
+
+
+def parse_shader_textures(raw_source: str) -> Dict[int, str]:
+    """Extracts optional per-shader packaged texture paths (`// [texture0] ...`, `// [texture1] ...`)."""
+    found: Dict[int, str] = {}
+    for match in SHADER_TEXTURE_DIRECTIVE_RE.finditer(raw_source):
+        slot = int(match.group(1))
+        rel_path = match.group(2).strip()
+        if rel_path:
+            found[slot] = rel_path
+    return found
+
+
 def classify_and_wrap_source(raw_source: str, title: str = "Shader") -> Tuple[str, ShaderMetadata]:
     """
     Analyzes raw GLSL code. If it detects `mainImage`, wraps it with
@@ -906,7 +930,8 @@ def classify_and_wrap_source(raw_source: str, title: str = "Shader") -> Tuple[st
     clean_src = raw_source.strip()
     is_shadertoy = "mainImage" in clean_src
     parameters = parse_shader_parameters(clean_src)
-    uses_texture = "taTexture0" in clean_src
+    texture_paths = parse_shader_textures(clean_src)
+    uses_texture = ("taTexture0" in clean_src) or ("taTexture1" in clean_src) or bool(texture_paths)
 
     # GPU-AUDIO-004: safe const-float promotion. Operates only on this
     # in-memory `clean_src` copy — `raw_source` (and the file it was read
@@ -960,6 +985,7 @@ def classify_and_wrap_source(raw_source: str, title: str = "Shader") -> Tuple[st
             parameters=parameters,
             uses_texture=uses_texture,
             adapted_source=adapted_source,
+            texture_paths=texture_paths,
         )
     else:
         if not clean_src.startswith("#version"):
@@ -977,6 +1003,7 @@ def classify_and_wrap_source(raw_source: str, title: str = "Shader") -> Tuple[st
             parameters=parameters,
             uses_texture=uses_texture,
             adapted_source=adapted_source,
+            texture_paths=texture_paths,
         )
 
     return full_source, meta

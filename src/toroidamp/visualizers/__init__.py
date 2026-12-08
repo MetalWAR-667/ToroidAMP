@@ -17,6 +17,8 @@ from .spectrum_panorama import SpectrumPanoramaVisualizer
 from .spectrum_neon_city import SpectrumNeonCityVisualizer
 from .segmented_spectrum_bars import SegmentedSpectrumBarsVisualizer
 from .metalwar_credits import MetalWarCreditsVisualizer
+from .octonion_lovecraft import OctonionLovecraftVisualizer
+from .chaos_attractors import ChaosAttractorsVisualizer
 
 __all__ = [
     "Visualizer",
@@ -34,4 +36,6 @@ __all__ = [
     "SpectrumNeonCityVisualizer",
     "SegmentedSpectrumBarsVisualizer",
     "MetalWarCreditsVisualizer",
+    "OctonionLovecraftVisualizer",
+    "ChaosAttractorsVisualizer",
 ]

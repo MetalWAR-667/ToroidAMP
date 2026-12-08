@@ -11,6 +11,7 @@ Provides:
 """
 
 import logging
+import math
 import time
 import zlib
 from pathlib import Path
@@ -53,16 +54,21 @@ class GLVisualizerCanvas(QOpenGLWidget):
         self._vbo: Optional[QOpenGLBuffer] = None
         self._vao: Optional[QOpenGLVertexArrayObject] = None
 
-        # Packaged Texture
+        # Packaged Texture + Per-Shader Texture Overrides (slots 0, 1)
         self._texture0: Optional[QOpenGLTexture] = None
+        self._shader_textures: Dict[int, QOpenGLTexture] = {}
         self._connected_context = None
 
         self._start_time = time.time()
         self._last_frame_time = time.time()
         self._frame_count = 0
 
-        # AudioFrame State
+        # AudioFrame State & Beat Compass Tracking
         self._current_audio_frame: Optional[AudioFrame] = None
+        self._beat_count: int = 0
+        self._beat_pulse: float = 0.0
+        self._last_beat_time: float = 0.0
+        self._prev_beat_flag: bool = False
 
         # Telemetry & Benchmarking
         self.frame_times: List[float] = []
@@ -334,14 +340,17 @@ class GLVisualizerCanvas(QOpenGLWidget):
         and has been observed to crash natively when many widgets are
         torn down together.
         """
-        if all(
-            resource is None
-            for resource in (
-                self._texture0,
-                self._vao,
-                self._vbo,
-                self._program,
-                self._fallback_program,
+        if (
+            not self._shader_textures
+            and all(
+                resource is None
+                for resource in (
+                    self._texture0,
+                    self._vao,
+                    self._vbo,
+                    self._program,
+                    self._fallback_program,
+                )
             )
         ):
             return
@@ -349,6 +358,7 @@ class GLVisualizerCanvas(QOpenGLWidget):
             return
         self.makeCurrent()
         try:
+            self._destroy_shader_textures()
             for attr in ("_texture0", "_vao", "_vbo"):
                 resource = getattr(self, attr)
                 if resource is not None:
@@ -380,21 +390,49 @@ class GLVisualizerCanvas(QOpenGLWidget):
                 return candidate
         return None
 
+    def _create_gl_texture_from_path(self, img_path: Path) -> Optional[QOpenGLTexture]:
+        """Loads an image file into a mipmapped RGBA8888 QOpenGLTexture (requires current GL context)."""
+        try:
+            img = QImage(str(img_path))
+            if not img.isNull():
+                img = img.convertToFormat(QImage.Format.Format_RGBA8888)
+                img = img.flipped() if hasattr(img, "flipped") else img.mirrored(False, True)
+                tex = QOpenGLTexture(img)
+                tex.setMinMagFilters(QOpenGLTexture.LinearMipMapLinear, QOpenGLTexture.Linear)
+                tex.generateMipMaps()
+                tex.setWrapMode(QOpenGLTexture.ClampToEdge)
+                return tex
+        except Exception as e:
+            logger.warning(f"Failed to load GPU texture {img_path}: {e}")
+        return None
+
+    def _destroy_shader_textures(self) -> None:
+        """Destroys any per-shader texture overrides (caller must hold current GL context)."""
+        for slot, tex in list(self._shader_textures.items()):
+            if tex is not None:
+                try:
+                    tex.destroy()
+                except Exception as exc:
+                    logger.warning("Failed to release shader texture slot %s: %s", slot, exc)
+        self._shader_textures.clear()
+
+    def _load_shader_textures(self, texture_paths: Dict[int, str]) -> None:
+        """Replaces per-shader texture overrides from `// [textureN]` directives (current GL context)."""
+        self._destroy_shader_textures()
+        for slot, rel_path in texture_paths.items():
+            resolved = resolve_package_asset(rel_path)
+            if resolved is None:
+                logger.warning("Shader texture slot %s asset not found: %s", slot, rel_path)
+                continue
+            tex = self._create_gl_texture_from_path(resolved)
+            if tex is not None:
+                self._shader_textures[slot] = tex
+
     def _load_packaged_texture(self):
         """Loads and uploads the packaged ToroidAMP master artwork to OpenGL texture."""
         target_img_path = self._resolve_packaged_texture_path()
         if target_img_path:
-            try:
-                img = QImage(str(target_img_path))
-                if not img.isNull():
-                    img = img.convertToFormat(QImage.Format.Format_RGBA8888)
-                    img = img.flipped() if hasattr(img, "flipped") else img.mirrored(False, True)
-                    self._texture0 = QOpenGLTexture(img)
-                    self._texture0.setMinMagFilters(QOpenGLTexture.LinearMipMapLinear, QOpenGLTexture.Linear)
-                    self._texture0.generateMipMaps()
-                    self._texture0.setWrapMode(QOpenGLTexture.ClampToEdge)
-            except Exception as e:
-                logger.warning(f"Failed to load packaged texture {target_img_path}: {e}")
+            self._texture0 = self._create_gl_texture_from_path(target_img_path)
 
     def _build_fallback_program(self):
         prog = QOpenGLShaderProgram()
@@ -485,6 +523,7 @@ class GLVisualizerCanvas(QOpenGLWidget):
         # Update authoritative program and metadata only upon link success
         self._program = new_prog
         self.current_shader_path = file_path
+        self._load_shader_textures(meta.texture_paths)
 
         # Filter parameters to only active uniforms present in the linked GPU program
         active_parameters = {}
@@ -498,7 +537,8 @@ class GLVisualizerCanvas(QOpenGLWidget):
             is_shadertoy_style=meta.is_shadertoy_style,
             description=meta.description,
             parameters=active_parameters,
-            uses_texture=meta.uses_texture
+            uses_texture=meta.uses_texture,
+            texture_paths=dict(meta.texture_paths),
         )
 
         self.metadata = filtered_meta
@@ -632,6 +672,21 @@ class GLVisualizerCanvas(QOpenGLWidget):
         set_u_float("taBpm", 130.0)
         set_u_float("taBeatPhase", float((elapsed * 2.166) % 1.0))
         set_u_float("taBarPhase", float((elapsed * 0.541) % 1.0))
+
+        # Musical beat compass tracker (driven purely by real AudioFrame beats)
+        if frame is not None and frame.rms > 0.015:
+            beat_now = bool(frame.beat or frame.strong_beat)
+            if beat_now and not self._prev_beat_flag and (now - self._last_beat_time) >= 0.18:
+                self._beat_count += 1
+                self._last_beat_time = now
+                self._beat_pulse = 1.35 if frame.strong_beat else 1.0
+            self._prev_beat_flag = beat_now
+        else:
+            self._prev_beat_flag = False
+        self._beat_pulse *= math.exp(-max(0.0, min(dt, 0.1)) * 6.0)
+        set_u_int("taBeatCount", int(self._beat_count))
+        set_u_float("taBeatPulse", float(self._beat_pulse))
+
         set_u_int("taAutoReact", 1 if self.auto_react else 0)
 
         # Dynamic Authoring Uniform Parameters (float, bool, color)
@@ -669,16 +724,23 @@ class GLVisualizerCanvas(QOpenGLWidget):
                 except (ValueError, TypeError):
                     set_u_float(p_name, 0.0)
 
-        if self._texture0 and self._texture0.isCreated():
-            self._texture0.bind(0)
+        tex0 = self._shader_textures.get(0) or self._texture0
+        tex1 = self._shader_textures.get(1)
+        if tex0 and tex0.isCreated():
+            tex0.bind(0)
             set_u_int("taTexture0", 0)
+        if tex1 and tex1.isCreated():
+            tex1.bind(1)
+            set_u_int("taTexture1", 1)
 
         self._vao.bind()
         gl.glDrawArrays(0x0004, 0, 6)
         self._vao.release()
 
-        if self._texture0 and self._texture0.isCreated():
-            self._texture0.release()
+        if tex1 and tex1.isCreated():
+            tex1.release()
+        if tex0 and tex0.isCreated():
+            tex0.release()
 
         prog.release()
 
