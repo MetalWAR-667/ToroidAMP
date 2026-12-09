@@ -51,6 +51,16 @@ class AudioReactiveReferenceVisualizer(Visualizer):
     def get_metadata(self) -> Optional[ShaderMetadata]:
         return self._metadata
 
+    def get_default_audio_bindings(self) -> Dict[str, tuple[str, float, str, str]]:
+        """Curated default audio-binding preset applied on selection (origin='auto', editable/clearable in LAB)."""
+        return {
+            "u_zoom": ("BASS", 0.60, "absolute", "auto"),
+            "u_glow": ("BEAT", 1.20, "absolute", "auto"),
+            "u_twist": ("MIDS", 1.00, "absolute", "auto"),
+            "u_speed": ("RMS", 0.75, "absolute", "auto"),
+            "u_detail": ("TREBLE", 2.50, "absolute", "auto"),
+        }
+
     def _resolve_shader_path(self) -> Optional[Path]:
         return resolve_package_asset("assets/official_shaders/audio_reactive_reference.frag")
 

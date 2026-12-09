@@ -33,6 +33,7 @@ _ATTRACTORS = [
         "center": (0.0, 0.0, 25.0),
         "dt": 0.0055,
         "pitch": 0.14,
+        "dist": 4.35,
         "palette": ((167, 139, 250), (34, 211, 238), (244, 114, 182)),
     },
     {
@@ -45,6 +46,7 @@ _ATTRACTORS = [
         "center": (0.0, 0.0, 7.0),
         "dt": 0.017,
         "pitch": 0.42,
+        "dist": 4.35,
         "palette": ((251, 191, 36), (251, 113, 133), (249, 115, 22)),
     },
     {
@@ -57,6 +59,7 @@ _ATTRACTORS = [
         "center": (0.0, 0.0, 0.0),
         "dt": 0.010,
         "pitch": 0.20,
+        "dist": 4.35,
         "palette": ((163, 230, 53), (45, 212, 191), (232, 121, 249)),
     },
     {
@@ -69,6 +72,7 @@ _ATTRACTORS = [
         "center": (0.0, 0.0, 0.0),
         "dt": 0.048,
         "pitch": 0.18,
+        "dist": 4.35,
         "palette": ((147, 197, 253), (196, 181, 253), (224, 242, 254)),
     },
     {
@@ -77,10 +81,11 @@ _ATTRACTORS = [
         "eq": "x' = sin(ay)+c*cos(ax)  |  y' = sin(bx)+d*cos(by)",
         "params": (-1.4, 1.6, 1.0, 0.7),
         "mod": (0.11, 0.11, 0.07, 0.07),
-        "scale": 0.42,
+        "scale": 0.56,
         "center": (0.0, 0.0, 0.0),
         "dt": 0.0,
-        "pitch": 0.25,
+        "pitch": 0.18,
+        "dist": 2.45,
         "palette": ((251, 146, 60), (239, 68, 68), (253, 224, 71)),
     },
     {
@@ -89,10 +94,11 @@ _ATTRACTORS = [
         "eq": "x' = sin(ay)-cos(bx)  |  y' = sin(cx)-cos(dy)",
         "params": (-2.24, 0.43, -0.65, -2.43),
         "mod": (0.11, 0.11, 0.07, 0.07),
-        "scale": 0.48,
-        "center": (0.0, 0.0, 0.0),
+        "scale": 0.62,
+        "center": (-0.85, 0.45, 0.0),
         "dt": 0.0,
-        "pitch": 0.25,
+        "pitch": 0.18,
+        "dist": 2.45,
         "palette": ((34, 211, 238), (244, 114, 182), (163, 230, 53)),
     },
 ]
@@ -124,7 +130,8 @@ class ChaosAttractorsVisualizer(Visualizer):
         self._yaw = 0.6
         self._pitch = _ATTRACTORS[0]["pitch"]
         self._pitch_target = _ATTRACTORS[0]["pitch"]
-        self._dist = 4.35
+        self._dist = _ATTRACTORS[0]["dist"]
+        self._dist_target = _ATTRACTORS[0]["dist"]
 
         # Smoothed audio envelopes
         self._bass = 0.0
@@ -271,12 +278,23 @@ class ChaosAttractorsVisualizer(Visualizer):
             self._y = (rr * np.sin(ph) * np.sin(th)).astype(np.float32)
             self._z = (rr * np.cos(ph)).astype(np.float32)
         else:
-            # Clifford / De Jong 2D maps
-            self._x = (r.random(n) * 2.0 - 1.0).astype(np.float32) * 0.8
-            self._y = (r.random(n) * 2.0 - 1.0).astype(np.float32) * 0.8
+            # Clifford / De Jong 2D maps — warm up 8 iterations so silk filaments
+            # appear immediately at full scale instead of starting as a dot cloud.
+            self._x = (r.random(n) * 2.0 - 1.0).astype(np.float32) * 1.2
+            self._y = (r.random(n) * 2.0 - 1.0).astype(np.float32) * 1.2
             self._z = np.zeros(n, dtype=np.float32)
+            p0, p1, p2, p3 = cfg["params"]
+            for _ in range(8):
+                if aid == "clifford":
+                    nx = np.sin(p0 * self._y) + p2 * np.cos(p0 * self._x)
+                    ny = np.sin(p1 * self._x) + p3 * np.cos(p1 * self._y)
+                else:
+                    nx = np.sin(p0 * self._y) - np.cos(p1 * self._x)
+                    ny = np.sin(p2 * self._x) - np.cos(p3 * self._y)
+                self._x, self._y = nx.astype(np.float32), ny.astype(np.float32)
 
         self._pitch_target = cfg["pitch"]
+        self._dist_target = cfg["dist"]
         self._attr_age = 0.0
         self._switch_flash = 1.0
 
@@ -305,16 +323,15 @@ class ChaosAttractorsVisualizer(Visualizer):
         if aid == "clifford":
             nx = np.sin(q0 * y) + q2 * np.cos(q0 * x)
             ny = np.sin(q1 * x) + q3 * np.cos(q1 * y)
-            blend = min(0.85, max(0.08, dt * 16.0 * energy_speed))
-            x += (nx - x) * blend
-            y += (ny - y) * blend
+            # Exact discrete map iteration avoids contracting the attractor toward origin
+            x[:] = nx
+            y[:] = ny
             z.fill(0.0)
         elif aid == "dejong":
             nx = np.sin(q0 * y) - np.cos(q1 * x)
             ny = np.sin(q2 * x) - np.cos(q3 * y)
-            blend = min(0.85, max(0.08, dt * 16.0 * energy_speed))
-            x += (nx - x) * blend
-            y += (ny - y) * blend
+            x[:] = nx
+            y[:] = ny
             z.fill(0.0)
         else:
             # 2 substeps for ODE stability
@@ -374,9 +391,16 @@ class ChaosAttractorsVisualizer(Visualizer):
         if should_switch:
             self._seed_attractor(self._attr_idx + 1)
 
-        # Orbit camera smoothly with mids
-        self._yaw += dt * (0.20 + self._mids * 0.65)
-        self._pitch += (self._pitch_target - self._pitch) * (1.0 - math.exp(-dt * 3.0))
+        # Orbit camera smoothly with mids; 2D maps (dt == 0) sway gently face-on
+        # instead of spinning 90 deg edge-on into a flat sliver.
+        cam_k = 1.0 - math.exp(-dt * 3.5)
+        if _ATTRACTORS[self._attr_idx]["dt"] == 0.0:
+            sway_target = math.sin(self._time * (0.45 + self._mids * 0.35)) * 0.38
+            self._yaw += (sway_target - self._yaw) * cam_k
+        else:
+            self._yaw += dt * (0.20 + self._mids * 0.65)
+        self._pitch += (self._pitch_target - self._pitch) * cam_k
+        self._dist += (self._dist_target - self._dist) * cam_k
 
         # Advance chaotic system
         self._step_attractor(dt)

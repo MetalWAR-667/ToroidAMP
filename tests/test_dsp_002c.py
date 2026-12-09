@@ -164,21 +164,43 @@ def test_eq_dialog_presets_custom_bypass_reset_and_themes(app):
     app.processEvents()
 
 
-def test_native_dark_titlebar_uses_dwm_fallback_and_is_platform_scoped(monkeypatch):
-    monkeypatch.setattr(equalizer_dialog_module.sys, "platform", "win32")
-    calls = []
+def test_equalizer_uses_module_shell_chrome_matching_playlist(app):
+    from PySide6.QtCore import Qt
+    from toroidamp.ui.modules.base import ModuleShell
+    from toroidamp.ui.neon import ReactiveNeonController
+    from toroidamp.ui.theme import ThemeManager
 
-    def set_attribute(hwnd, attribute):
-        calls.append((hwnd, attribute))
-        return attribute == 19
+    dialog = EqualizerDialog(EqualizerSettings(), "flat")
+    assert isinstance(dialog, ModuleShell)
+    assert bool(dialog.windowFlags() & Qt.FramelessWindowHint)
+    assert dialog.title_label.text() == "// MODULE: EQUALIZER"
+    assert dialog.btn_reset is not None
+    assert dialog.btn_close is not None
 
-    assert equalizer_dialog_module._apply_windows_dark_title_bar(1234, set_attribute)
-    assert calls == [(1234, 20), (1234, 19)]
+    # Reactive neon border + both production themes apply cleanly
+    neon_state = ReactiveNeonController().update(0.016, None)
+    dialog.apply_neon_state(neon_state)
+    tm = ThemeManager.get_instance()
+    prev_theme_id = tm.current_theme.id
+    try:
+        for theme_id in ("default", "cyber_yellow"):
+            tm.set_theme(theme_id)
+            assert dialog._current_theme.id == theme_id
+    finally:
+        tm.set_theme(prev_theme_id)
 
-    calls.clear()
-    monkeypatch.setattr(equalizer_dialog_module.sys, "platform", "linux")
-    assert not equalizer_dialog_module._apply_windows_dark_title_bar(1234, set_attribute)
-    assert calls == []
+    # Clicking module close button hides without destroying
+    vis_events = []
+    dialog.visibility_changed.connect(vis_events.append)
+    dialog.show()
+    app.processEvents()
+    dialog.btn_close.click()
+    app.processEvents()
+    assert not dialog.isVisible()
+    assert vis_events[-1] is False
+
+    dialog.deleteLater()
+    app.processEvents()
 
 
 def test_eq_dialog_geometry_stays_fully_inside_available_screen():

@@ -1166,6 +1166,8 @@ class WindowManager(QWidget):
             self.vis_mod.apply_neon_state(neon_state)
         if self.pl_mod.isVisible():
             self.pl_mod.apply_neon_state(neon_state)
+        if self._equalizer_dialog is not None and self._equalizer_dialog.isVisible():
+            self._equalizer_dialog.apply_neon_state(neon_state)
 
         # 4. Only compute DSP & render visualizer if a visualizer is actually visible!
         # (Zero CPU/GPU visualizer waste when hidden to tray or in MINI mode)

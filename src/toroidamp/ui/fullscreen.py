@@ -57,6 +57,7 @@ from ..visualizers.spectrum_panorama import SpectrumPanoramaVisualizer
 from ..visualizers.spectrum_neon_city import SpectrumNeonCityVisualizer
 from ..visualizers.octonion_lovecraft import OctonionLovecraftVisualizer
 from ..visualizers.chaos_attractors import ChaosAttractorsVisualizer
+from ..visualizers.mandelbrot_rebellion import MandelbrotRebellionVisualizer
 from .chassis import SeekSlider
 from .marquee import MarqueeLabel
 from .theme import ThemeManager, ThemeDefinition, disconnect_theme_listener
@@ -591,6 +592,7 @@ class RetinaMeltWindow(QWidget):
             CyberBloomVisualizer(self.surf_w, self.surf_h),
             OctonionLovecraftVisualizer(self.surf_w, self.surf_h),
             ChaosAttractorsVisualizer(self.surf_w, self.surf_h),
+            MandelbrotRebellionVisualizer(self.surf_w, self.surf_h),
             AudioReactiveReferenceVisualizer(self.surf_w, self.surf_h),
         ]
         self.vis_idx = 0
@@ -909,6 +911,9 @@ class RetinaMeltWindow(QWidget):
             if shader_path and shader_path.exists():
                 self.surface_layout.setCurrentIndex(1)
                 self.gpu_canvas.load_shader_file(shader_path)
+                if not self.gpu_canvas.audio_bindings and hasattr(vis, "get_default_audio_bindings"):
+                    for p_name, (src, amt, mode, origin) in vis.get_default_audio_bindings().items():
+                        self.gpu_canvas.set_param_audio_binding(p_name, src, amt, mode=mode, origin=origin)
                 self._restore_persisted_parameters()
             else:
                 # Failure fallback to safe CPU visualizer

@@ -372,8 +372,8 @@ class TestGPUAudio004SafeConstPromotion(unittest.TestCase):
         matches = [v for v in vis_mod.visualizers if isinstance(v, AudioReactiveReferenceVisualizer)]
         self.assertEqual(len(matches), 1)
 
-    def test_19b_no_automatic_audio_binding_on_default_load(self):
-        """At default state, no manual AUDIO binding -> native neutral animation."""
+    def test_19b_default_preset_audio_bindings_loaded_and_clearable(self):
+        """Selecting AudioReactiveReferenceVisualizer loads its default auto preset (clearable via CLEAR AUTO)."""
         from toroidamp.ui.fullscreen import RetinaMeltWindow
         from toroidamp.session import SessionManager
         from toroidamp.visualizers.audio_reactive_reference import AudioReactiveReferenceVisualizer
@@ -382,6 +382,10 @@ class TestGPUAudio004SafeConstPromotion(unittest.TestCase):
         idx = next(i for i, v in enumerate(win.visualizers) if isinstance(v, AudioReactiveReferenceVisualizer))
         win.vis_idx = idx
         win._apply_visualizer_selection()
+        self.assertEqual(win.gpu_canvas.get_param_audio_binding("u_zoom"), ("BASS", 0.6))
+        self.assertEqual(win.gpu_canvas.get_param_audio_binding("u_glow"), ("BEAT", 1.2))
+        self.assertEqual(win.gpu_canvas.get_param_audio_binding("u_twist"), ("MIDS", 1.0))
+        win.gpu_canvas.clear_auto_bindings()
         for name in win.gpu_canvas.metadata.parameters:
             self.assertEqual(win.gpu_canvas.get_param_audio_binding(name), ("NONE", 0.0))
         win.close()

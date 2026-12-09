@@ -34,6 +34,7 @@ from ...visualizers.spectrum_neon_city import SpectrumNeonCityVisualizer
 from ...visualizers.cyber_bloom import CyberBloomVisualizer
 from ...visualizers.octonion_lovecraft import OctonionLovecraftVisualizer
 from ...visualizers.chaos_attractors import ChaosAttractorsVisualizer
+from ...visualizers.mandelbrot_rebellion import MandelbrotRebellionVisualizer
 from ...visualizers.audio_reactive_reference import AudioReactiveReferenceVisualizer
 from ...visualizers.hyper_torus_raymarch import HyperTorusRaymarchVisualizer
 from ...visualizers.spectrum_panorama import SpectrumPanoramaVisualizer
@@ -194,6 +195,7 @@ class VisualizerModule(ModuleShell):
                 CyberBloomVisualizer(self.surf_w, self.surf_h),
                 OctonionLovecraftVisualizer(self.surf_w, self.surf_h),
                 ChaosAttractorsVisualizer(self.surf_w, self.surf_h),
+                MandelbrotRebellionVisualizer(self.surf_w, self.surf_h),
                 AudioReactiveReferenceVisualizer(self.surf_w, self.surf_h),
             ]
             self._vis_idx = 0
@@ -255,6 +257,9 @@ class VisualizerModule(ModuleShell):
                 ok = self.gpu_canvas.load_shader_file(shader_path)
                 if not ok:
                     self.surface_stack.setCurrentIndex(0)
+                elif not self.gpu_canvas.audio_bindings and hasattr(vis, "get_default_audio_bindings"):
+                    for p_name, (src, amt, mode, origin) in vis.get_default_audio_bindings().items():
+                        self.gpu_canvas.set_param_audio_binding(p_name, src, amt, mode=mode, origin=origin)
             else:
                 self.surface_stack.setCurrentIndex(0)
         else:

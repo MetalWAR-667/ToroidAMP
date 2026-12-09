@@ -19,6 +19,7 @@ from .segmented_spectrum_bars import SegmentedSpectrumBarsVisualizer
 from .metalwar_credits import MetalWarCreditsVisualizer
 from .octonion_lovecraft import OctonionLovecraftVisualizer
 from .chaos_attractors import ChaosAttractorsVisualizer
+from .mandelbrot_rebellion import MandelbrotRebellionVisualizer
 
 __all__ = [
     "Visualizer",
@@ -38,4 +39,5 @@ __all__ = [
     "MetalWarCreditsVisualizer",
     "OctonionLovecraftVisualizer",
     "ChaosAttractorsVisualizer",
+    "MandelbrotRebellionVisualizer",
 ]

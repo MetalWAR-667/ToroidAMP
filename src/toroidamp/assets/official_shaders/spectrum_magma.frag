@@ -109,8 +109,8 @@ float sdRing2D(vec2 p, float rMajor, float rMinor) {
 
 vec3 torus_layer(vec2 uv, float t, float bass, float mids, float treble,
                  float peakHold, float beatPulse, float energy) {
-    float R       = 0.42 + bass * 0.22;            // major radius (bass = base form)
-    float rMinor  = 0.14 + treble * 0.06;          // tube thickness (treble = HF edge)
+    float R       = 0.19 + bass * 0.07;            // compact core radius (leaves room for tall spectrum crests)
+    float rMinor  = 0.048 + treble * 0.022;        // crisp tube thickness (treble = HF edge)
     vec2 p = uv;
 
     // Rotation driven by time and mids
@@ -167,26 +167,27 @@ vec3 radial_spectrum_crown(vec2 uv, float t, float bass, float mids, float trebl
     float a = atan(uv.y, uv.x);
     if (a < 0.0) a += 6.2831853;
 
-    // 1. Radial 64-Band Circular Equalizer Columns
+    // 1. Radial 64-Band Circular Equalizer Columns (symmetric bilateral mapping -> seamless closed crown)
     float angleNorm = a / 6.2831853;
-    float binFloat = angleNorm * 63.0;
+    float specU = abs(angleNorm * 2.0 - 1.0);
+    float binFloat = specU * 63.0;
     int i0 = int(floor(binFloat));
     int i1 = min(i0 + 1, 63);
     float specVal = mix(taSpectrum[i0], taSpectrum[i1], fract(binFloat));
     
-    // Equalization curve for outer crown
-    float crownBase = 0.52 + bass * 0.18;
-    float crownHeight = specVal * 0.45 * u_taper * (1.0 + treble * 0.8);
+    // Compact inner ring + tall, dramatic outer spectrum crests
+    float crownBase = 0.24 + bass * 0.05;
+    float crownHeight = (0.03 + pow(max(specVal, 0.0), 0.85) * 0.44) * u_taper * (1.0 + treble * 0.50 + bass * 0.25);
     
     // Segmented bar geometry along polar ray
     float barGap = sin(angleNorm * 64.0 * 3.14159);
-    float barMask = smoothstep(0.18, 0.45, abs(barGap));
+    float barMask = smoothstep(0.14, 0.42, abs(barGap));
     
     float distToCrown = r - crownBase;
     if (distToCrown > 0.0 && distToCrown < crownHeight && barMask > 0.0) {
         float segFrac = distToCrown / max(0.01, crownHeight);
-        float segStripe = sin(distToCrown * 80.0);
-        float segMask = smoothstep(0.1, 0.5, segStripe);
+        float segStripe = sin(distToCrown * 72.0);
+        float segMask = smoothstep(0.05, 0.45, segStripe);
         
         vec3 colA = vec3(0.0, 0.95, 1.0); // Cyan
         vec3 colB = vec3(1.0, 0.85, 0.1); // Gold
@@ -195,23 +196,23 @@ vec3 radial_spectrum_crown(vec2 uv, float t, float bass, float mids, float trebl
         vec3 barCol = mix(colA, colB, smoothstep(0.0, 0.5, segFrac));
         barCol = mix(barCol, colC, smoothstep(0.5, 1.0, segFrac));
         
-        col += barCol * segMask * (1.4 + treble * 1.2 + peakHold * 0.8) * barMask;
+        col += barCol * segMask * (1.6 + treble * 1.2 + peakHold * 0.85) * barMask;
     }
     
-    // Floating peak dot along crown
-    float peakRadius = crownBase + specVal * 0.50 * u_taper;
+    // Floating peak dot riding cleanly above each crest tip
+    float peakRadius = crownBase + crownHeight + 0.018;
     float peakDist = abs(r - peakRadius);
-    if (peakDist < 0.012 && barMask > 0.0 && specVal > 0.05) {
-        col += vec3(1.0, 1.0, 1.0) * smoothstep(0.012, 0.0, peakDist) * 1.8;
+    if (peakDist < 0.012 && barMask > 0.0 && specVal > 0.04) {
+        col += vec3(1.0, 1.0, 1.0) * smoothstep(0.012, 0.0, peakDist) * 2.0;
     }
 
     // 2. Radial energy beams
     float speed = t * (0.6 + beatPulse * 4.0);
     float spokes = 14.0;
     float beam = 0.5 + 0.5 * sin(a * spokes + speed);
-    float ringR = 0.42 + bass * 0.22;
+    float ringR = 0.19 + bass * 0.07;
     float ringDist = abs(r - ringR);
-    float radial = smoothstep(0.30 * u_taper, 0.0, ringDist) * pow(beam, 3.0);
+    float radial = smoothstep(0.22 * u_taper, 0.0, ringDist) * pow(beam, 3.0);
 
     // 3. HF sparks
     float sparks = 0.0;
@@ -255,9 +256,9 @@ void main() {
     beatPulse = clamp(beatPulse, 0.0, 1.0);
 
     // Additive composition of the three layers with balanced weights
-    vec3 col = plasma_background(uv, t, bass, mids, treble, energy) * 0.7;
-    col += torus_layer(uv, t, bass, mids, treble, peakHold, beatPulse, energy) * 0.65;
-    col += radial_spectrum_crown(uv, t, bass, mids, treble, peakHold, beatPulse, energy) * 0.65;
+    vec3 col = plasma_background(uv, t, bass, mids, treble, energy) * 0.65;
+    col += torus_layer(uv, t, bass, mids, treble, peakHold, beatPulse, energy) * 0.55;
+    col += radial_spectrum_crown(uv, t, bass, mids, treble, peakHold, beatPulse, energy) * 0.92;
 
     // Center glow core: cold<->warm by energy.
     float core = 0.035 / (0.04 + length(uv));
