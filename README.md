@@ -11,15 +11,16 @@ Built in Python and Qt on one simple rule: **playback stays boring enough to be 
 
 ---
 
-## Try it (Windows 1.0 RC1)
+## Download (Windows 1.0)
 
-The experimental **1.0 RC1** build is live on [GitHub Pre-releases](https://github.com/MetalWAR-667/ToroidAMP/releases/tag/1.0RC1):
+**ToroidAMP 1.0** for Windows is live on [GitHub Releases](https://github.com/MetalWAR-667/ToroidAMP/releases/latest):
 
-1. Grab [`ToroidAMP-setup.zip`](https://github.com/MetalWAR-667/ToroidAMP/releases/download/1.0RC1/ToroidAMP-setup.zip).
-2. **Extract the entire ZIP** before launching the MetalWar installer (don't run it from inside the archive).
-3. The installed player uses a portable PyInstaller ONEDIR layout — keep `ToroidAMP.exe` and its companion files together.
-
-*Heads up:* the public RC1 package reports internal version `1.0.0rc1` and the Normal player displays `v1.0`. The stable Windows 1.0 source baseline uses internal version `1.0.0`; its publication is planned next, but it is not available yet.
+1. Grab **`Install_the_toroid.zip`** from the latest release.
+2. **Extract the entire ZIP** before launching the installer (don't run it from inside the archive).
+3. Verify integrity if you like — `Install_the_toroid.zip` SHA-256:
+   ```text
+   02afb1c158e39db24ca55b30e16dddff282d853af10c070a07954227ccabb286
+   ```
 
 ---
 
@@ -28,8 +29,8 @@ The experimental **1.0 RC1** build is live on [GitHub Pre-releases](https://gith
 - **Real audio + real tracker music:** plays `MP3`, `WAV`, `OGG/Vorbis`, and `FLAC`, alongside classic `MOD`, `XM`, `S3M`, and `IT` tracker modules as first-class citizens.
 - **No-nonsense playlist:** current-playlist workflow with drag-and-drop, live search, shuffle, repeat, `M3U`/`M3U8` support, and a temporary **Play Next** queue.
 - **Three experience scales:** compact **Normal** mode, tiny **Mini** mode, and **RETINA MELT** fullscreen visualization.
-- **CPU & OpenGL visualizers:** software-rasterized demoscene effects and OpenGL 3.3 Core GLSL shaders — including an integrated **Shader Lab** right inside RETINA MELT for live tweaking and hot-reloading.
-- **10-band Graphic EQ:** preamp, bypass, and bundled presets for shaping the output without touching your files.
+- **CPU & OpenGL visualizers:** 19 built-in visualizers spanning software-rasterized demoscene effects and OpenGL 3.3 Core GLSL shaders (including *Octonion Rebel*, *Chaos Attractors*, and *Mandelbrot Rebellion*) — plus an integrated **Shader Lab** right inside RETINA MELT for live tweaking and hot-reloading.
+- **10-band Graphic EQ:** frameless modular rack (`// MODULE: EQUALIZER`) with preamp, live bypass, and bundled presets for shaping the output without touching your files.
 - **Tactile Preferences:** choose your audio output device, pick which display hosts RETINA MELT, set a session sleep timer, or toggle the bundled OGG startup welcome voice (music itself never autoplays on launch).
 
 ---
@@ -38,7 +39,7 @@ The experimental **1.0 RC1** build is live on [GitHub Pre-releases](https://gith
 
 | Platform | Status |
 | :--- | :--- |
-| **Windows** | Experimental `1.0.0rc1` Pre-release available; stable `1.0.0` is planned next and not yet published |
+| **Windows** | **1.0.0 stable** available on [GitHub Releases](https://github.com/MetalWAR-667/ToroidAMP/releases/latest) |
 | **Linux** | Supported from source with earlier validated builds; parity for post-`v0.667` changes is deferred |
 | **macOS** | Not supported or validated |
 
