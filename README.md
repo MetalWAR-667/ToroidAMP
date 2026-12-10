@@ -1,4 +1,4 @@
-# ToroidAMP
+# ToroidAMP v1.0
 
 > **It really warps the toroid's ass!**
 
