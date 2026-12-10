@@ -5,13 +5,13 @@ from PySide6.QtWidgets import (
     QWidget, QVBoxLayout, QHBoxLayout, QGridLayout, QLabel, QPushButton,
     QSlider, QFrame, QStackedWidget, QApplication, QStyle, QStyleOptionSlider
 )
-from PySide6.QtCore import Qt, QPoint, Signal, QEvent
+from PySide6.QtCore import Qt, QPoint, Signal, QEvent, QTimer
 from PySide6.QtGui import QMouseEvent, QDragEnterEvent, QDropEvent, QCloseEvent, QPainter, QPen, QColor, QGuiApplication
 
 from .neon import NeonState
 from .marquee import MarqueeLabel
 from .theme import ThemeManager, ThemeDefinition, disconnect_theme_listener
-from ..branding import resolve_branding_icon
+from ..branding import apply_windows_taskbar_icon, resolve_branding_icon
 
 
 class SeekSlider(QSlider):
@@ -104,6 +104,7 @@ class UnifiedChassis(QWidget):
         brand_icon = resolve_branding_icon()
         if brand_icon is not None:
             self.setWindowIcon(brand_icon)
+        self._native_taskbar_icon_hwnd = 0
 
         # RELEASE-BLOCKERS-001: a QGridLayout instead of the previous plain
         # QVBoxLayout -- the NORMAL/MINI stack always occupies (0, 0); the
@@ -1156,6 +1157,20 @@ class UnifiedChassis(QWidget):
                 event.accept()
                 return
         super().changeEvent(event)
+
+    def _ensure_native_taskbar_icon(self) -> None:
+        try:
+            hwnd = int(self.winId())
+            if hwnd and hwnd != self._native_taskbar_icon_hwnd:
+                if apply_windows_taskbar_icon(hwnd):
+                    self._native_taskbar_icon_hwnd = hwnd
+        except Exception:
+            pass
+
+    def showEvent(self, event):
+        super().showEvent(event)
+        self._ensure_native_taskbar_icon()
+        QTimer.singleShot(0, self._ensure_native_taskbar_icon)
 
     def closeEvent(self, event: QCloseEvent):
         """

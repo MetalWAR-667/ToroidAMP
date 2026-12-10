@@ -15,6 +15,7 @@ from PySide6.QtWidgets import QApplication
 
 from toroidamp.audio.player import PlaybackState
 from toroidamp.audio.playlist import PlaylistManager
+from toroidamp.playback_history import PlaybackHistory
 from toroidamp.session import SessionManager
 from toroidamp.ui.modules import playlist_module
 from toroidamp.ui.modules.playlist_module import PlaylistModule
@@ -39,6 +40,9 @@ def make_window_manager(manager, player_state=PlaybackState.STOPPED):
     wm.retina_melt.isVisible.return_value = True
     wm.osd = MagicMock()
     wm.chassis = MagicMock()
+    wm.playback_history = PlaybackHistory()
+    wm._history_dialog = None
+    wm._equalizer_dialog = None
     wm.played_files = []
     wm.load_and_play = lambda filepath, use_crossfade=True: wm.played_files.append(filepath)
     return wm

@@ -2,6 +2,7 @@ from PySide6.QtWidgets import QWidget, QVBoxLayout, QHBoxLayout, QLabel, QPushBu
 from PySide6.QtCore import Qt, QPoint, QRect, QSize, Signal
 from PySide6.QtGui import QMouseEvent, QPainter, QPen, QColor
 
+from ...branding import apply_windows_taskbar_icon
 from ..neon import NeonState
 from ..theme import ThemeManager, ThemeDefinition, disconnect_theme_listener
 
@@ -69,6 +70,7 @@ class ModuleShell(QWidget):
         self._resize_start_geom = QRect()
         self._resize_start_pos = QPoint()
         self._current_neon: NeonState | None = None
+        self._native_taskbar_icon_hwnd = 0
         self._theme_manager = ThemeManager.get_instance()
         self._current_theme: ThemeDefinition = self._theme_manager.current_theme
 
@@ -353,6 +355,17 @@ class ModuleShell(QWidget):
         super().resizeEvent(event)
         if not self.is_docked:
             self._user_size = self.size()
+
+    def showEvent(self, event):
+        super().showEvent(event)
+        if not self.embedded:
+            try:
+                hwnd = int(self.winId())
+                if hwnd and hwnd != self._native_taskbar_icon_hwnd:
+                    if apply_windows_taskbar_icon(hwnd):
+                        self._native_taskbar_icon_hwnd = hwnd
+            except Exception:
+                pass
 
     def close_module(self):
         self.hide()

@@ -133,23 +133,22 @@ class TestRC069003BReleaseDocs(unittest.TestCase):
     def test_07_readme_links_third_party_notices(self):
         self.assertIn("THIRD_PARTY_NOTICES.md", self.readme_text)
 
-    # -- 8: HOWTOUSE contains a validation/self-test section -------------------
+    # -- 8: HOWTOUSE contains public user-guide & troubleshooting sections -----
 
     def test_08_howtouse_contains_validation_section(self):
         self.assertTrue(HOWTOUSE_PATH.is_file(), "HOWTOUSE.md must exist")
-        self.assertIn("Validation / Self-Test Checklist", self.howtouse_text)
-        self.assertIn("Developer Validation", self.howtouse_text)
+        self.assertIn("Start the application", self.howtouse_text)
+        self.assertIn("Files and troubleshooting", self.howtouse_text)
 
     # -- 9: CHANGELOG has an Unreleased pre-release structure -------------------
 
     def test_09_changelog_has_unreleased_structure(self):
         self.assertTrue(CHANGELOG_PATH.is_file(), "CHANGELOG.md must exist")
         self.assertIn("[Unreleased]", self.changelog_text)
-        # v0.666: the "not yet had a formal 0.69 release" framing was
-        # retired along with the intentional 0.69 -> 0.666 version
-        # regression -- this now asserts the current (still pre-release)
-        # framing instead of the stale 0.69-specific wording.
-        self.assertIn("not yet had a formal public release", self.changelog_text)
+        # RC1 is public as an experimental pre-release; the stable Windows 1.0.0
+        # release remains unpublished.
+        self.assertIn("publicly available as an experimental pre-release", self.changelog_text)
+        self.assertIn("Stable Windows `1.0.0` is being prepared", self.changelog_text)
 
     # -- 10: packaging spec collects release docs -----------------------------
 

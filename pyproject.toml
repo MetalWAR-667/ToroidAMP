@@ -4,7 +4,7 @@ build-backend = "setuptools.build_meta"
 
 [project]
 name = "toroidamp"
-version = "1.0.0rc1"
+version = "1.0.0"
 description = "Compact, modular, musically reactive audio player with demoscene visualizer engine"
 readme = "README.md"
 requires-python = ">=3.11"
@@ -76,7 +76,7 @@ pythonpath = ["."]
 #
 #   assets/branding/*.png, *.ico   -> application/tray/taskbar icon (BRAND-001)
 #   assets/images/*.png            -> gpu_canvas.py's packaged GPU texture
-#   assets/official_shaders/*.frag -> the 4 official GPU visualizer shaders
+#   assets/official_shaders/*.frag -> all 10 official GPU visualizer shaders
 #   assets/themes/**/*             -> DEFAULT + CYBER YELLOW theme.qss,
 #                                      bundled font, and theme images
 #

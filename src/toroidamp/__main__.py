@@ -12,7 +12,7 @@ from PySide6.QtGui import QSurfaceFormat
 from PySide6.QtWidgets import QApplication
 
 from toroidamp import __version__
-from toroidamp.branding import resolve_branding_icon
+from toroidamp.branding import apply_windows_app_user_model_id, resolve_branding_icon
 from toroidamp.analysis.audio_frame import AnalysisHandoff
 from toroidamp.audio.player import PlayerEngine
 from toroidamp.audio.playlist import PlaylistManager
@@ -117,6 +117,8 @@ def _run(logger: logging.Logger):
     fmt.setProfile(QSurfaceFormat.CoreProfile)
     fmt.setSwapBehavior(QSurfaceFormat.DoubleBuffer)
     QSurfaceFormat.setDefaultFormat(fmt)
+
+    apply_windows_app_user_model_id("ToroidAMP.Player.1")
 
     app = QApplication(sys.argv)
     app.setApplicationName("ToroidAMP")

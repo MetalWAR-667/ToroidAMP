@@ -261,6 +261,9 @@ def test_window_manager_shutdown_cancels_timer_and_prevents_late_expiry():
     wm.sleep_timer = SleepTimer(clock=clock)
     wm.sleep_timer.expired.connect(lambda: WindowManager._on_sleep_timer_expired(wm))
     wm._preferences_dialog = None
+    wm._equalizer_dialog = None
+    wm._equalizer_save_timer = MagicMock()
+    wm._retina_restore_equalizer = False
     wm._sleep_timer_selected_minutes = 15
     wm.save_current_session = MagicMock()
     wm.render_timer = MagicMock()

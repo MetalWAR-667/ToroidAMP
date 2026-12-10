@@ -36,6 +36,9 @@ from toroidamp.visualizers.hyper_torus_raymarch import HyperTorusRaymarchVisuali
 from toroidamp.visualizers.spectrum_panorama import SpectrumPanoramaVisualizer
 from toroidamp.visualizers.spectrum_neon_city import SpectrumNeonCityVisualizer
 from toroidamp.visualizers.cyber_bloom import CyberBloomVisualizer
+from toroidamp.visualizers.octonion_lovecraft import OctonionLovecraftVisualizer
+from toroidamp.visualizers.chaos_attractors import ChaosAttractorsVisualizer
+from toroidamp.visualizers.mandelbrot_rebellion import MandelbrotRebellionVisualizer
 from toroidamp.visualizers.audio_reactive_reference import AudioReactiveReferenceVisualizer
 from toroidamp.ui.modules.visualizer_module import VisualizerModule
 from toroidamp.ui.fullscreen import RetinaMeltWindow
@@ -239,7 +242,7 @@ class TestFloorProduction(unittest.TestCase):
 class TestVisualizerModuleModes(unittest.TestCase):
     def test_all_visualizers_instantiated(self):
         vis_mod = VisualizerModule()
-        self.assertEqual(len(vis_mod.visualizers), 16)
+        self.assertEqual(len(vis_mod.visualizers), 19)
         self.assertIsInstance(vis_mod.visualizers[0], ToroidVisualizer)
         self.assertIsInstance(vis_mod.visualizers[1], WaveformRibbonVisualizer)
         self.assertIsInstance(vis_mod.visualizers[2], DeepFieldVisualizer)
@@ -255,7 +258,10 @@ class TestVisualizerModuleModes(unittest.TestCase):
         self.assertIsInstance(vis_mod.visualizers[12], SpectrumPanoramaVisualizer)
         self.assertIsInstance(vis_mod.visualizers[13], SpectrumNeonCityVisualizer)
         self.assertIsInstance(vis_mod.visualizers[14], CyberBloomVisualizer)
-        self.assertIsInstance(vis_mod.visualizers[15], AudioReactiveReferenceVisualizer)
+        self.assertIsInstance(vis_mod.visualizers[15], OctonionLovecraftVisualizer)
+        self.assertIsInstance(vis_mod.visualizers[16], ChaosAttractorsVisualizer)
+        self.assertIsInstance(vis_mod.visualizers[17], MandelbrotRebellionVisualizer)
+        self.assertIsInstance(vis_mod.visualizers[18], AudioReactiveReferenceVisualizer)
 
     def test_switching_cycles_cleanly_through_all_visualizers(self):
         vis_mod = VisualizerModule()
@@ -264,7 +270,9 @@ class TestVisualizerModuleModes(unittest.TestCase):
             "TOROID IDENTITY (GPU)", "GEOMETRIC MORPH", "SPECTRUM MAGMA (GPU)",
             "SPECTRUM LED BARS",
             "MATRIX RAIN", "X-WING SQUADRON", "METALWAR CREDITS", "HYPER TORUS RAYMARCH (GPU)",
-            "SPECTRUM PANORAMA (GPU)", "NEON CITY SPECTRUM (GPU)", "CYBER BLOOM (GPU)", "AUDIO REACTIVE REFERENCE (GPU)",
+            "SPECTRUM PANORAMA (GPU)", "NEON CITY SPECTRUM (GPU)", "CYBER BLOOM (GPU)",
+            "OCTONION REBEL (GPU)", "CHAOS ATTRACTORS", "MANDELBROT REBELLION (GPU)",
+            "AUDIO REACTIVE REFERENCE (GPU)",
         ]
         for idx, expected_name in enumerate(names):
             self.assertEqual(vis_mod.vis_idx, idx)
@@ -274,7 +282,7 @@ class TestVisualizerModuleModes(unittest.TestCase):
 
     def test_retina_melt_has_identical_visualizer_family(self):
         melt = RetinaMeltWindow()
-        self.assertEqual(len(melt.visualizers), 16)
+        self.assertEqual(len(melt.visualizers), 19)
         self.assertIsInstance(melt.visualizers[0], ToroidVisualizer)
         self.assertIsInstance(melt.visualizers[1], WaveformRibbonVisualizer)
         self.assertIsInstance(melt.visualizers[2], DeepFieldVisualizer)
@@ -290,7 +298,10 @@ class TestVisualizerModuleModes(unittest.TestCase):
         self.assertIsInstance(melt.visualizers[12], SpectrumPanoramaVisualizer)
         self.assertIsInstance(melt.visualizers[13], SpectrumNeonCityVisualizer)
         self.assertIsInstance(melt.visualizers[14], CyberBloomVisualizer)
-        self.assertIsInstance(melt.visualizers[15], AudioReactiveReferenceVisualizer)
+        self.assertIsInstance(melt.visualizers[15], OctonionLovecraftVisualizer)
+        self.assertIsInstance(melt.visualizers[16], ChaosAttractorsVisualizer)
+        self.assertIsInstance(melt.visualizers[17], MandelbrotRebellionVisualizer)
+        self.assertIsInstance(melt.visualizers[18], AudioReactiveReferenceVisualizer)
 
     def test_session_state_index_compatibility(self):
         state_old_0 = SessionState(selected_visualizer_idx=0)

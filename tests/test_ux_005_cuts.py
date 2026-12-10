@@ -463,6 +463,10 @@ class TestUX005WindowManagerIntegration(unittest.TestCase):
         st.pl_module.dock_edge = "right"
         st.chassis_pos.x = 0
         st.chassis_pos.y = 0
+        st.equalizer_band_gains_db = [0.0] * 10
+        st.equalizer_preamp_db = 0.0
+        st.equalizer_bypass = True
+        st.equalizer_preset_id = "flat"
         self.session_mgr.load.return_value = st
 
         self.wm = WindowManager(
@@ -476,6 +480,9 @@ class TestUX005WindowManagerIntegration(unittest.TestCase):
         self.wm.render_timer.stop()
         self.wm.snap_timer.stop()
         try:
+            app = QApplication.instance()
+            if app is not None and hasattr(self.wm, "shortcut_filter"):
+                app.removeEventFilter(self.wm.shortcut_filter)
             self.wm.osd.dismiss()
             self.wm.global_media_keys.unregister()
         except Exception:

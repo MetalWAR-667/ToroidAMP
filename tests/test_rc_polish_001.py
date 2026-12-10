@@ -259,8 +259,8 @@ class TestRCPolish001(unittest.TestCase):
             self.assertEqual(len(mgr2), 2)
             self.assertEqual(mgr2.items[0].title, "Alpha Track")
             self.assertEqual(mgr2.items[1].title, "Unicode ♫ Track")
-            self.assertEqual(mgr2.items[0].filepath, str(f1.resolve()))
-            self.assertEqual(mgr2.items[1].filepath, str(f2.resolve()))
+            self.assertTrue(os.path.samefile(mgr2.items[0].filepath, f1))
+            self.assertTrue(os.path.samefile(mgr2.items[1].filepath, f2))
 
     def test_13_m3u_empty_save(self):
         with tempfile.TemporaryDirectory() as tmpdir:

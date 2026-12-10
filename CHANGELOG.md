@@ -5,7 +5,7 @@ Format loosely inspired by [Keep a Changelog](https://keepachangelog.com/).
 Changes not yet part of a published version are listed in the top section,
 before the versioned entries.
 
-ToroidAMP has **not yet had a formal public release**.
+ToroidAMP `1.0 RC1` is publicly available as an experimental pre-release. Stable Windows `1.0.0` is being prepared and has not been published.
 
 **Historical version note (v0.666):** ToroidAMP was downgraded from the
 internal working version 0.69 to **v0.666** before the first public release.
@@ -15,8 +15,8 @@ time; it does not describe the current RC1 version.
 ## [Unreleased]
 
 ### Added
-- **DOCS-001A — Public README & User Guide — CLOSED / MANUAL PASS / REVIEW PASS**: refreshed `README.md` and `HOWTOUSE.md` for Windows `1.0.0rc1`, with current user workflows, execution options, platform limits, and explicit unpublished-release status.
-- **VERSION-002 — Internal Version Alignment / RC1 — CLOSED / AUTOMATED PASS / MANUAL PASS / REVIEW PASS**: the canonical project version is `1.0.0rc1`, which supplies runtime version reporting and startup logging through the existing resolver. Metal confirmed the startup log reports `1.0.0rc1` and the Normal player label remains `v1.0`. Windows 1.0 is not published; RC1 preparation continues. Prerelease support in `tools/bump_version.py` is DEFERRED and does not block RC1; promotion to `1.0.0` is planned as a controlled direct change in `pyproject.toml`.
+- **DOCS-001A — Public README & User Guide — CLOSED / MANUAL PASS / REVIEW PASS**: refreshed `README.md` and `HOWTOUSE.md` for the public Windows `1.0.0rc1` pre-release, with current user workflows, execution options, and platform limits; stable Windows `1.0.0` remains unpublished.
+- **VERSION-002 — Internal Version Alignment / RC1 — CLOSED / AUTOMATED PASS / MANUAL PASS / REVIEW PASS**: the canonical project version was aligned to `1.0.0rc1` for RC1; runtime version reporting and startup logging use the existing resolver, and Metal confirmed the startup log reports `1.0.0rc1` while the Normal player label remains `v1.0`. RC1 is now publicly available as an experimental pre-release. Stable `1.0.0` source preparation is recorded separately below. Prerelease support in `tools/bump_version.py` remains DEFERRED; it is not required for this controlled promotion.
 - **VERSION-001 — Normal Player Version Label — CLOSED / AUTOMATED PASS / MANUAL PASS / REVIEW PASS**: the Normal player header shows `v1.0` in the Default text identity and Cyber Yellow wordmark variant. Mini and RETINA are unchanged. Metal confirmed 4/4 manual checks; automated UI/theme and mode regressions passed 53 tests, and independent review passed.
 - **DSP-002D — Live EQ Controls & Windows ONEDIR Validation — CLOSED / AUTOMATED PASS / MANUAL PASS / REVIEW PASS**: live band/preamp edits and non-Flat presets activate the EQ; Flat applies 0 dB bands and preamp while preserving the existing Bypass state. Reset Flat restores Flat/bypass, and explicit Bypass remains independent. Validation: 35 DSP-002D tests PASS; related DSP/Playback/RETINA regressions 186 PASS + 8 subtests. Metal confirmed 8/8 checks on the earlier ONEDIR and 5/5 focused Flat/Bypass checks on the rebuilt ONEDIR under `tamp`. Reported tracks: `Diamond Head - In The Heat Of The Night.mp3` (44 kHz, 320 kbps), `tubularbells-metal hr.mod` (44 kHz, 2 kbps reported), and `dalezy-lotus_drei_remix.xm` (44 kHz, 4 kbps reported); the physical output device was not identified. No individual validation is claimed for WAV, FLAC, OGG, S3M or IT. The synthetic callback benchmark covered 54 configurations; worst p95 was 54.945% and maximum 76.320% of the block deadline. These figures do not guarantee underrun-free playback on physical devices.
 - **DSP-002C — Equalizer UI, Presets & Persistence — CLOSED / AUTOMATED PASS / MANUAL PASS / REVIEW PASS**: added an independently movable, theme-aware EQ panel from the player's EQ chip. It applies the existing PlayerEngine settings API live, offers Flat, Rock, Electronic, Vocal and Bass Boost, and stores bypass, ten band gains, preamp and the resolved preset/Custom identity in the existing atomic session file. Metal confirmed functional UI and playback/listening checks, RETINA visibility behavior and dark native title bar in both themes. Preset curves are conservative starting values, not objectively characterized sound profiles; manual listening does not measure distortion or guarantee underrun-free operation on every device.
@@ -54,6 +54,16 @@ time; it does not describe the current RC1 version.
 - Maintenance-batch integration validation and human validation are **COMPLETE / PASS** (51/51 modules; 730 PASS, 0 FAIL, 113 subtests, 3 expected skips). The batch is **CLOSED / COMMITTED (`93db09d`)**; release publication is **NOT AUTHORIZED**.
 - The baseline closure used the documented per-file CRLF staging exception; repository EOL policy is deferred. See `docs/maintenance/BASELINE_REPAIR_2026-11-15.md`.
 - Deferred test-hardening items are recorded in the maintenance record.
+
+## [1.0.0] — PREPARATION / NOT RELEASED
+
+This is a release-note draft for the stable Windows 1.0.0 publication. It records the source version and documentation preparation only; no stable package has been built, validated, or published. Use the public RC1 release for the currently available Windows pre-release.
+
+### Added
+- Mandelbrot Rebellion and Octonion Rebel GPU visualizers, plus the Chaos Attractors CPU visualizer.
+
+### Changed
+- Corrected the Spectrum Magma visualizer and refined the EQ panel presentation.
 
 ## [0.669] — Visualizer Roster Expansion, Daily-Use UX & DSP Foundation
 

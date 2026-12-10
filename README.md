@@ -19,7 +19,7 @@ The experimental **1.0 RC1** build is live on [GitHub Pre-releases](https://gith
 2. **Extract the entire ZIP** before launching the MetalWar installer (don't run it from inside the archive).
 3. The installed player uses a portable PyInstaller ONEDIR layout — keep `ToroidAMP.exe` and its companion files together.
 
-*Heads up:* the internal package version is `1.0.0rc1` and the Normal player displays `v1.0`. This is an experimental pre-release, not the final stable Windows 1.0 release.
+*Heads up:* the public RC1 package reports internal version `1.0.0rc1` and the Normal player displays `v1.0`. The stable Windows 1.0 source baseline uses internal version `1.0.0`; its publication is planned next, but it is not available yet.
 
 ---
 
@@ -38,7 +38,7 @@ The experimental **1.0 RC1** build is live on [GitHub Pre-releases](https://gith
 
 | Platform | Status |
 | :--- | :--- |
-| **Windows** | Experimental `1.0.0rc1` Pre-release available (1.0 final not released yet) |
+| **Windows** | Experimental `1.0.0rc1` Pre-release available; stable `1.0.0` is planned next and not yet published |
 | **Linux** | Supported from source with earlier validated builds; parity for post-`v0.667` changes is deferred |
 | **macOS** | Not supported or validated |
 

@@ -1,6 +1,6 @@
 # ToroidAMP — User Guide
 
-This guide covers the current Windows 1.0.0rc1 preparation build and the supported source workflow. The candidate has not been publicly released; no installer or public binary download is available.
+This guide covers the public experimental Windows 1.0.0rc1 pre-release and the supported source workflow. Stable Windows 1.0 is in preparation and has not been published.
 
 ## 1. Start the application
 
@@ -13,7 +13,7 @@ Install Python 3.11 or newer, open a terminal in the repository, then run:
 
 ### From a complete ONEDIR folder
 
-If you have been given a validation or distribution ONEDIR folder, run `ToroidAMP.exe` from inside it. Keep the executable and its supporting files together; this is a portable folder, not an installer. There is no public Windows 1.0.0rc1 package yet.
+The public RC1 download is linked from the README. Extract the complete `ToroidAMP-setup.zip` before launching its installer; the ZIP contains the installer folder. If you have a validation or installed ONEDIR folder, run `ToroidAMP.exe` from inside it and keep the executable with its supporting files. Stable Windows 1.0 is not yet available.
 
 On Linux, if startup reports that Qt cannot load the `xcb` platform plugin, install `libxcb-cursor0` from your distribution and retry.
 

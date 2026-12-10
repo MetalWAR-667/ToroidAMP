@@ -24,14 +24,14 @@ REPO_ROOT = Path(__file__).resolve().parent.parent
 class TestReleaseVersionAndMetadata(unittest.TestCase):
     """Tests canonical version normalization."""
 
-    def test_01_canonical_version_is_1_0_0rc1(self):
-        self.assertEqual(__version__, "1.0.0rc1")
-        self.assertEqual(toroidamp.__version__, "1.0.0rc1")
+    def test_01_canonical_version_is_1_0_0(self):
+        self.assertEqual(__version__, "1.0.0")
+        self.assertEqual(toroidamp.__version__, "1.0.0")
 
     def test_02_pyproject_matches_canonical_version(self):
         pyproject_path = REPO_ROOT / "pyproject.toml"
         data = tomllib.loads(pyproject_path.read_text(encoding="utf-8"))
-        self.assertEqual(data["project"]["version"], "1.0.0rc1")
+        self.assertEqual(data["project"]["version"], "1.0.0")
 
 
 class TestFileLoggingAndDiagnostics(unittest.TestCase):

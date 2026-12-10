@@ -39,14 +39,30 @@ class AppShortcutFilter(QObject):
         self.wm = window_manager
 
     def eventFilter(self, obj: QObject, event: QEvent) -> bool:
+        if getattr(self.wm, "_is_shutting_down", False):
+            return super().eventFilter(obj, event)
+
         if event.type() == QEvent.KeyPress:
             key = event.key()
             mods = event.modifiers()
             focus_w = QApplication.focusWidget()
             is_text = is_editable_text_widget(obj) or is_editable_text_widget(focus_w)
 
-            # Ctrl+F: Open/Focus Playlist Search (always safe)
+            # Ctrl+F: Open/Focus Playlist Search (only for windows belonging to this WindowManager)
             if key == Qt.Key_F and (mods & Qt.ControlModifier):
+                target_win = obj.window() if isinstance(obj, QWidget) else None
+                owned_windows = {
+                    w for w in (
+                        getattr(self.wm, "chassis", None),
+                        getattr(self.wm, "pl_mod", None),
+                        getattr(self.wm, "vis_mod", None),
+                        getattr(self.wm, "retina_melt", None),
+                        getattr(self.wm, "_equalizer_dialog", None),
+                    )
+                    if w is not None
+                }
+                if target_win is not None and owned_windows and target_win not in owned_windows:
+                    return super().eventFilter(obj, event)
                 self.wm._open_playlist_search()
                 return True
 

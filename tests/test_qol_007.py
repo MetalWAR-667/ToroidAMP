@@ -48,6 +48,7 @@ def make_window_manager(manager, state=PlaybackState.STOPPED):
     wm.retina_melt.isVisible.return_value = True
     wm.osd = MagicMock()
     wm.chassis = MagicMock()
+    wm._equalizer_dialog = None
     wm.played_files = []
     wm.load_and_play = WindowManager.load_and_play.__get__(wm)
     return wm

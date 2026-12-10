@@ -60,7 +60,7 @@ distributed product.
 | Component | Version | Purpose | License | Full text |
 |---|---|---|---|---|
 | Quantum (font) | — | CYBER YELLOW theme display typeface | SIL Open Font License 1.1 (Alexandros Tsitlakidis / Fontstruct) — explicitly permits bundling/redistribution with software | [`licenses/Quantum-font-OFL-1.1.txt`](licenses/Quantum-font-OFL-1.1.txt) |
-| Branding icon, GPU texture, theme images, official `.frag` shaders | — | Application icon/tray, packaged GPU texture, DEFAULT/CYBER YELLOW theme chrome, the 4 official GPU visualizer shaders | **Original ToroidAMP work** — no third-party license applies; 3 of the 4 official shaders carry an explicit `License: MIT` header in their own source, consistent with ToroidAMP's own license | N/A |
+| Branding icon, GPU textures, theme images, official `.frag` shaders | — | Application icon/tray, packaged GPU textures (including `lovecraft_rebel_1.png` / `lovecraft_rebel_2.png` for Octonion Rebel), DEFAULT/CYBER YELLOW theme chrome, and 10 official GPU visualizer shaders | Original ToroidAMP project assets distributed under the project's [MIT License](LICENSE). `lovecraft_rebel_1.png` and `lovecraft_rebel_2.png` are original AI-generated caricature tribute artwork created by the project maintainer (via Google Gemini / Nano Banana) specifically for ToroidAMP; no third-party artwork is redistributed. 3 of the 10 official `.frag` shaders also carry an explicit `License: MIT` file header. | [`LICENSE`](LICENSE) |
 
 ## Build-Time-Only Tool (NOT part of the distributed product)
 
